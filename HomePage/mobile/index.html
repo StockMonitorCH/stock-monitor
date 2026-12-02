@@ -110,11 +110,24 @@ body {
 }
 .lang-btn:hover { border-color: var(--green); color: var(--text); }
 .lang-btn.active { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+.lang-bar .back-link {
+  color: var(--text2);
+  text-decoration: none;
+  font-size: 1rem;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border2);
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.lang-bar .back-link:hover { border-color: var(--green); color: var(--text); }
 
 @media (max-width: 480px) {
   .lang-bar { padding: 10px 16px; }
   .lang-btn { padding: 7px 12px; font-size: 0; gap: 0; }
   .lang-btn .flag { font-size: initial; }
+  .lang-bar .back-link { padding: 7px 12px; }
+  .lang-bar .back-link .bl-label { display: none !important; }
   .lang-bar .logo-small { font-size: 1.15rem; }
 }
 
@@ -486,10 +499,11 @@ footer {
 
 <!-- LANG BAR -->
 <div class="lang-bar">
-  <a href="/" class="logo-small" data-home>
+  <a href="/?lang=de" class="logo-small" data-home>
     <img src="/screenshots/logo.png" alt="Stock Monitor Logo" style="height:34px; width:auto; display:block;" onerror="this.style.display='none'">
     Stock<span>Monitor</span>
   </a>
+  <a href="/?lang=de" class="back-link" data-home>← <span class="bl-label" data-lang="de">Zurück zur Startseite</span><span class="bl-label" data-lang="en">Back to Home</span></a>
   <button class="lang-btn active" id="btn-de" onclick="setLang('de')">
     <span class="flag"><svg width="28" height="20" viewBox="0 0 28 20" style="display:block;border-radius:2px;"><rect width="28" height="6.67" y="0" fill="#000"/><rect width="28" height="6.67" y="6.67" fill="#D00"/><rect width="28" height="6.67" y="13.33" fill="#FFCE00"/></svg></span> DE
   </button>
@@ -503,7 +517,7 @@ footer {
   <div class="hero-bg"></div>
   <div class="hero-grid"></div>
   <div class="breadcrumb">
-    <a href="/" data-home>Stock Monitor</a> <span style="color:var(--border2);">›</span> <span data-lang="de">Mobile Apps</span><span data-lang="en">Mobile Apps</span>
+    <a href="/?lang=de" data-home>Stock Monitor</a> <span style="color:var(--border2);">›</span> <span data-lang="de">Mobile Apps</span><span data-lang="en">Mobile Apps</span>
   </div>
   <div class="badge"><span class="dot"></span> Android · iOS · <span data-lang="de">Kostenlos · Open Source</span><span data-lang="en">Free · Open Source</span></div>
   <h1 data-lang="de">Stock Monitor<br><em>für unterwegs.</em></h1>
@@ -878,7 +892,7 @@ footer {
   <div data-lang="de">© 2026 Stock Monitor · Entwickelt in der Schweiz 🇨🇭 · Daten via Yahoo Finance</div>
   <div data-lang="en">© 2026 Stock Monitor · Developed in Switzerland 🇨🇭 · Data via Yahoo Finance</div>
   <div class="footer-links">
-    <a href="/" data-lang="de">← Stock Monitor Desktop</a>
+    <a href="/?lang=de" data-lang="de">← Stock Monitor Desktop</a>
     <a href="/en/" data-lang="en">← Stock Monitor Desktop</a>
     <a href="https://github.com/StockMonitorCH/chart-monitor" target="_blank">GitHub Chart Monitor</a>
     <a href="https://github.com/StockMonitorCH/fx-calc" target="_blank">GitHub FX Calc</a>
@@ -902,7 +916,7 @@ function setLang(lang) {
 
   // Links zurück zur Hauptseite in der passenden Sprache
   document.querySelectorAll('a[data-home]').forEach(a => {
-    a.href = isEn ? '/en/' : '/';
+    a.href = isEn ? '/en/' : '/?lang=de';
   });
 
   // Update language-aware images

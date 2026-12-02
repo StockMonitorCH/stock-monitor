@@ -133,6 +133,10 @@ header.site-header {
 }
 .lang-btn:hover { border-color: var(--green); color: var(--text); }
 .lang-btn.active { border-color: var(--green); color: var(--green); background: var(--green-dim); }
+@media (max-width: 480px) {
+  .lang-btn { padding: 7px 10px; font-size: 0; gap: 0; }
+  .back-link { padding: 7px 10px; font-size: 0.85rem; }
+}
 
 /* PAGE INTRO */
 .glossary-intro {
@@ -373,14 +377,14 @@ footer a:hover { color: var(--green); }
 
 <div class="sticky-header-group">
 <header class="site-header">
-  <a href="/" class="logo-small">
+  <a href="/?lang=de" class="logo-small">
     <img src="screenshots/logo.png" alt="Stock Monitor Logo">
     Stock<span>Monitor</span>
   </a>
   <div class="header-right">
     <a href="/?lang=de" class="back-link">← Zurück zur Startseite</a>
-    <a href="glossary.html" class="lang-btn active">DE</a>
-    <a href="glossaryEN.html" class="lang-btn">EN</a>
+    <a href="glossary.html" class="lang-btn active"><span class="flag"><svg width="28" height="20" viewBox="0 0 28 20" style="display:block;border-radius:2px;"><rect width="28" height="6.67" y="0" fill="#000"/><rect width="28" height="6.67" y="6.67" fill="#D00"/><rect width="28" height="6.67" y="13.33" fill="#FFCE00"/></svg></span> DE</a>
+    <a href="glossaryEN.html" class="lang-btn"><span class="flag"><svg width="28" height="20" viewBox="0 0 28 20" style="display:block;border-radius:2px;"><rect width="28" height="20" fill="#B22234"/><rect width="28" height="1.54" y="1.54" fill="#fff"/><rect width="28" height="1.54" y="4.62" fill="#fff"/><rect width="28" height="1.54" y="7.69" fill="#fff"/><rect width="28" height="1.54" y="10.77" fill="#fff"/><rect width="28" height="1.54" y="13.85" fill="#fff"/><rect width="28" height="1.54" y="16.92" fill="#fff"/><rect width="11.2" height="10.77" fill="#3C3B6E"/></svg></span> EN</a>
   </div>
 </header>
 
