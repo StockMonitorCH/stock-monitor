@@ -41,5 +41,5 @@ modules:
     sources:
       - type: git
         url: https://github.com/StockMonitorCH/stock-monitor.git
-        tag: v5.10.0
-        commit: 8f7db408b36d2bef54a75fa8f4cc849b078b19e6
+        tag: v5.11.0
+        commit: aea7a21259872cc4dd24887be07aca3f0d9da9d3

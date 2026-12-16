@@ -54,19 +54,19 @@
 
 ## Status
 - v5.10.0 released am 16.11.2026 (Tag `v5.10.0` = Commit 8f7db408)
-- Nächste Version: v5.11.0, Release vor den Feiertagen (Version gesetzt am 16.12.2026 in App, meson.build, metainfo, CHANGELOG, Homepage)
+- v5.11.0 released am 16.12.2026 (Tag `v5.11.0` = Commit aea7a212)
 - Dark-Mode-Theme (`theme.py`): v5.12.0
 
 ## Release-Checkliste (am Release-Tag)
-- [ ] Commit aller Änderungen, Tag auf GitHub
+- [x] Commit aller Änderungen, Tag auf GitHub
 - [x] metainfo.xml (2×, auch in `fp/`): Eintrag 5.11.0 eingefügt
 - [x] Datum in beiden metainfo.xml und CHANGELOG: 16.12.2026
 - [x] Screenshot `komplex_EN.png` neu gemacht (Fenstertitel „Advanced Analysis“), in `screenshots/` und `HomePage/screenshots/`
 - [ ] Homepage erst hochladen, wenn das GitHub-Release mit .flatpak und .dmg 5.11.0 online ist
-- [ ] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release (erst nachdem der Tag existiert); `runtime-version`/`base-version` stehen bereits auf 6.11
+- [x] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release (erst nachdem der Tag existiert); `runtime-version`/`base-version` stehen bereits auf 6.11
 - [x] Windows-EXE bauen (`build_exe.bat`) + Flatpak bauen; Flatpak kurz durchklicken (inkl. Weltkarte/WebEngine, wegen Qt 6.11)
 - [ ] Update-Pfad testen (5.10.0 → neu), siehe Checkliste „Updates müssen immer funktionieren“
-- [ ] GitHub-Release-Text: neue Features zuerst, Verbesserungen, Bug-Fixes zuletzt
+- [x] GitHub-Release-Text: neue Features zuerst, Verbesserungen, Bug-Fixes zuletzt
 
 ## Ideen / Backlog
 
