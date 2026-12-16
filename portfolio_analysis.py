@@ -66,6 +66,9 @@ def analyze_portfolio(
     limits: dict,
     language: str = 'DE',
     dark_mode: bool = False,
+    currency: str = 'USD',
+    fx: float = 1.0,
+    ov_data: dict = None,
 ) -> dict:
     """
     Führt eine regelbasierte Portfolio-Bewertung durch.
@@ -85,6 +88,11 @@ def analyze_portfolio(
     positions = []
     total_val  = 0.0
     total_cost = 0.0
+    # Daten der Übersicht (cost_chf/value_chf mit Kurs am Kauftag), damit die
+    # Prozente gleich gerechnet werden wie in der Übersicht
+    ov = ov_data or {}
+    total_cost_chf = 0.0
+    total_val_chf  = 0.0
 
     for sym, pos_list in portfolio_data.items():
         if '=' in sym:
@@ -101,8 +109,18 @@ def analyze_portfolio(
         stop   = lm.get(sym, {}).get('stop')
         total_val  += val
         total_cost += cost
+        od = ov.get(sym)
+        od = od if isinstance(od, dict) and od.get('price_usd') and not od.get('skip') else {}
+        cost_chf = od.get('cost_chf', 0) or 0
+        val_chf  = od.get('value_chf', 0) or 0
+        total_cost_chf += cost_chf
+        total_val_chf  += val_chf
+        if cost_chf > 0 and val_chf > 0:
+            pnl_sign = val_chf - cost_chf
+        else:
+            pnl_sign = val - cost if cost > 0 else 0
         positions.append({
-            'sym': sym, 'val': val, 'cost': cost,
+            'sym': sym, 'val': val, 'cost': cost, 'pnl_sign': pnl_sign,
             'sector': sector, 'is_crypto': is_cr, 'is_commodity': is_com,
             'stop': stop,
         })
@@ -121,7 +139,10 @@ def analyze_portfolio(
     positions.sort(key=lambda x: x['val'], reverse=True)
 
     # ── Core metrics ──────────────────────────────────────────────────
-    total_pnl_pct = (total_val - total_cost) / total_cost * 100 if total_cost > 0 else 0.0
+    if total_cost_chf > 0 and total_val_chf > 0:
+        total_pnl_pct = (total_val_chf - total_cost_chf) / total_cost_chf * 100
+    else:
+        total_pnl_pct = (total_val - total_cost) / total_cost * 100 if total_cost > 0 else 0.0
     n_positions   = len(positions)
 
     for p in positions:
@@ -132,8 +153,8 @@ def analyze_portfolio(
     top3_weight   = sum(p['weight'] for p in positions[:3])
     top3_names    = ", ".join(p['sym'] for p in positions[:3])
 
-    winners = sum(1 for p in positions if p['cost'] > 0 and p['val'] > p['cost'])
-    losers  = sum(1 for p in positions if p['cost'] > 0 and p['val'] < p['cost'])
+    winners = sum(1 for p in positions if p['cost'] > 0 and p['pnl_sign'] > 0)
+    losers  = sum(1 for p in positions if p['cost'] > 0 and p['pnl_sign'] < 0)
 
     # Asset mix
     crypto_val    = sum(p['val'] for p in positions if p['is_crypto'])
@@ -333,11 +354,14 @@ def analyze_portfolio(
     )
 
     # ── 1. Gesamtüberblick ────────────────────────────────────────────
+    # Beträge in der Währung der Übersicht (Werte intern in USD, fx = USD→Anzeige)
+    _cs = {'USD': '$', 'CHF': 'CHF ', 'EUR': '€', 'GBP': '£'}.get(currency, currency + ' ')
+    _fx = fx if fx and fx > 0 else 1.0
     if is_de:
         direction = "Plus" if total_pnl_pct >= 0 else "Minus"
         pnl_text  = (
             f"Das Portfolio liegt aktuell <b>{total_pnl_pct:+.1f}%</b> im {direction} "
-            f"(investiert: ${total_cost:,.0f} | aktuell: ${total_val:,.0f}). "
+            f"(investiert: {_cs}{total_cost*_fx:,.0f} | aktuell: {_cs}{total_val*_fx:,.0f}). "
         )
         if   total_pnl_pct >= 20: pnl_text += "Starke Outperformance – regelmässige Gewinnmitnahmen können sinnvoll sein."
         elif total_pnl_pct >= 5:  pnl_text += "Das Portfolio entwickelt sich positiv."
@@ -351,7 +375,7 @@ def analyze_portfolio(
         direction = "profit" if total_pnl_pct >= 0 else "loss"
         pnl_text  = (
             f"The portfolio is currently <b>{total_pnl_pct:+.1f}%</b> in {direction} "
-            f"(invested: ${total_cost:,.0f} | current: ${total_val:,.0f}). "
+            f"(invested: {_cs}{total_cost*_fx:,.0f} | current: {_cs}{total_val*_fx:,.0f}). "
         )
         if   total_pnl_pct >= 20:  pnl_text += "Strong outperformance – consider taking partial profits regularly."
         elif total_pnl_pct >= 5:   pnl_text += "Portfolio is developing positively."

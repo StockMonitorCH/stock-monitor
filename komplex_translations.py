@@ -199,7 +199,7 @@ KOMPLEX_STRINGS: dict[str, dict[str, str]] = {
     # ── ENGLISH ───────────────────────────────────────────────────────────────
     "EN": {
         # Dialog
-        "title":                "Komplex Analysis",
+        "title":                "Advanced Analysis",
 
         # Tabs
         "tab_factor":           "Factor Exposure",

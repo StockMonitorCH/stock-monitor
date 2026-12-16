@@ -2081,11 +2081,11 @@ _HTML_EN = """
         <div class="tip"><b>Tip for retail investors:</b> Simply leave the Lombard credit section collapsed (don't activate the checkbox) – it is only relevant for users who actually have a securities-backed loan.</div>
         <div class="warning">&#9888; Not investment advice. All historical scenarios are based on S&amp;P 500 data and do not necessarily reflect the performance of your own portfolio.</div>
 
-        <a name="komplex"><h2>&#9632; Komplex Analysis</h2></a>
+        <a name="komplex"><h2>&#9632; Advanced Analysis</h2></a>
         <div class="new">&#127381; Feature: Bloomberg-style risk analysis – factor exposure, rolling correlation, VaR/CVaR, drawdown analysis, stress correlation, sector stress test and historical chart in one window.</div>
 
-        <h3>What is the Komplex Analysis?</h3>
-        <p>The Komplex Analysis is Stock Monitor's professional risk tool – seven tabs with institutional-grade metrics, similar to what wealth managers and fund managers use in Bloomberg. It is designed for advanced users; beginners should use the regular Stress Test. Open it via: <b>&#9632; Stress Test &rarr; &#9632; Komplex</b>.</p>
+        <h3>What is the Advanced Analysis?</h3>
+        <p>The Advanced Analysis is Stock Monitor's professional risk tool – seven tabs with institutional-grade metrics, similar to what wealth managers and fund managers use in Bloomberg. It is designed for advanced users; beginners should use the regular Stress Test. Open it via: <b>&#9632; Stress Test &rarr; &#9632; Advanced</b>.</p>
 
         <h3>Tab «Factor Exposure»</h3>
         <p>For each symbol in your portfolio, the analysis calculates how closely it moves with five key benchmarks. The result is the <b>beta coefficient</b>:</p>
@@ -3132,7 +3132,7 @@ _TOC_EN = [
     "Portfolio Notes",
     "Correlation Matrix",
     "Stress Test",
-    "Komplex Analysis",
+    "Advanced Analysis",
     "Portfolio Charts",
     "Performance Comparison",
     "Portfolio Performance",
@@ -3340,7 +3340,7 @@ _ANCHOR_EN = {
     "portfolio notes":            "portfolio_notizen",
     "correlation matrix":         "korrelationsmatrix",
     "stress test":                "stresstest",
-    "komplex analysis":           "komplex",
+    "advanced analysis":          "komplex",
     "portfolio charts":           "portfolio_diagramme",
     "performance comparison":     "performance_vergleich",
     "portfolio performance":      "portfolio_performance",

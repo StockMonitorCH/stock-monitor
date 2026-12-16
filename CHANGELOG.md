@@ -5,6 +5,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [5.11.0] – 2026-12-16
+
+### Changed
+
+- **Compare charts: favorites** – next to "➕ Add stock…" there is now a favorites drop-down. A share from the favorites is added to the comparison directly, without a name search. If it is already in the list, it is only checked.
+- **Account entries: edit only where possible** – "Edit" is only active if the selected entry can be edited (automatically detected dividends). If the list contains no such entry, the button is hidden. "Delete" is disabled for buys and sells from the portfolio. A tooltip explains why.
+- **English: "Komplex" is now called "Advanced"** – the button in the stress test, the window title ("Advanced Analysis") and the help used the German word in the English interface. German unchanged.
+- **Overview on Full HD: "Unlock" in the center** – the portfolio name and "🔒 Unlock" are now centered in the currency row instead of on the left of the second button row. The link is no longer cut off and the buttons have more space. QHD and 4K unchanged.
+- **Flatpak: updated Qt base (PyQt 6.11)** – the Flatpak version is now based on the KDE platform and PyQt BaseApp 6.11 (previously 6.10), with current security and bug fixes from Qt. Windows and macOS are not affected.
+
+### Fixed
+
+- **Locked portfolio: warning before data loss when opening** – if something was changed in the locked state after a restart and the same portfolio was then opened with its password ("Replace"), the older saved state was loaded and the changes were lost without warning. The dialog now points out unsaved changes and, for your own portfolio, also offers "🔓 Keep current state and unlock" (the previous version is kept as a backup).
+- **Portfolio file: sector cache no longer stored twice** – the field for the price cache accidentally contained the sector cache again since v5.0. It was never read and now stays empty. Older portfolio files can be opened as before.
+- **Favorites: exchange is added** – a symbol entered without its exchange in the favorites dialog (e.g. 285A instead of 285A.T) was taken over unchanged and had no prices. It is now completed automatically as when adding a buy (285A → 285A.T, SREN → SREN.SW), and the app shows what was added.
+- **Currency conversion for all currencies** – shares in currencies that were not predefined (e.g. Danish kroner for ISS.CO, also NOK, PLN, HKD and others) were counted 1:1 as US dollars in the overview and some analyses, so market value and cost were far too high. Conversion now works for every currency supplied by Yahoo, including pence (GBp), South African cents (ZAc) and Israeli agorot (ILA).
+- **Dividend yield per share for foreign currencies** – the "Dividend details" window counted dividends in the price currency 1:1 as US dollars. For London shares the yield was about 100 times too high (RR.L showed 61 % instead of less than 1 %). Dividends are now converted at the same rate as cost and market value.
+- **Portfolio assessment in the selected currency** – the rule-based assessment always showed "invested" and "current" in US dollars. The amounts now appear in the currency selected in the overview (USD, CHF, EUR or GBP). Total return and winning/losing positions are calculated as in the overview.
+- **Overview export: wrong amounts** – cost, current value and gain/loss were calculated from the CHF cost values with the dollar rate. In CHF the amounts were about 20 % too low, in USD the file contained franc amounts labelled as dollars. The export now contains the same figures as the overview on screen, including the total row and the performance contribution.
+- **Hong Kong trading holidays completed** – ten exchange holidays were missing for 2026 and 2027 (e.g. Ching Ming, Buddha's Birthday, Tuen Ng, Chung Yeung), so the market hours window and the sell date check treated them as trading days.
+
+---
+
 ## [5.10.0] – 2026-11-16
 
 ### Added

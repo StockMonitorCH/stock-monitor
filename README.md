@@ -46,7 +46,7 @@ Stock Monitor is a free, open-source desktop application for tracking and analys
 
 ![Monte Carlo Simulation](screenshots/montecarlo_EN.png)
 
-### 🧠 Komplex Analysis
+### 🧠 Advanced Analysis
 Institutional-grade risk analysis in 7 tabs:
 - **Factor exposure** – beta & R² against 5 benchmarks (S&P 500, bonds, gold, real estate, commodities)
 - **Rolling correlation** (30/60/90 days) – shows when diversification breaks down in a crisis
@@ -54,7 +54,7 @@ Institutional-grade risk analysis in 7 tabs:
 - **Drawdown analysis** – underwater chart and the 5 worst drawdown periods
 - **Sector stress test** – 15 historical scenarios or fully custom
 
-![Komplex Analysis](screenshots/komplex_EN.png)
+![Advanced Analysis](screenshots/komplex_EN.png)
 
 ### 🔎 Stock Screener
 - Filter **18 indices** (S&P 500, Nasdaq 100, DAX, SMI, CAC 40, FTSE 100, Nikkei 225, Russell 2000 and more) by 1-year performance and P/E

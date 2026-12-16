@@ -60,6 +60,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="5.11.0" date="2026-12-16">
+      <description>
+        <p>New: favorites drop-down in the chart comparison. Improved: account entries can only be edited or deleted where possible, "Komplex" is now called "Advanced" in English, Flatpak based on Qt/PyQt 6.11. Fixes: currency conversion for all currencies (DKK, NOK, PLN, HKD, pence and others), dividend yield per share for foreign currencies, portfolio assessment in the selected currency, wrong amounts in the overview export, warning before unsaved changes of a locked portfolio are replaced, exchange is added to favorite symbols.</p>
+        <p xml:lang="de">Neu: Favoriten-Auswahl beim Vergleichen von Charts. Verbessert: Konto-Buchungen lassen sich nur noch dort bearbeiten oder löschen, wo es möglich ist, „Komplex“ heisst auf Englisch jetzt „Advanced“, Flatpak auf Basis von Qt/PyQt 6.11. Fixes: Währungsumrechnung für alle Währungen (DKK, NOK, PLN, HKD, Pence u. a.), Dividenden-Rendite je Aktie bei Fremdwährungen, Portfolio-Bewertung in der gewählten Währung, falsche Beträge im Export der Übersicht, Warnung vor dem Ersetzen ungespeicherter Änderungen eines gesperrten Portfolios, Börsenplatz wird bei Favoriten ergänzt.</p>
+      </description>
+    </release>
     <release version="5.10.0" date="2026-11-16">
       <description>
         <p>New: portfolio is saved automatically (encrypted) with automatic backups and a restore dialog; account with all movements ("Dividends only" / "Everything") with the new "Account" button; realized gains with total return after interest and fees; tax report with account balance and realized gains for CH / DE / AT / UK / US; Swissquote import of account movements with balance check, fees and net amounts, crypto staking; compare stocks outside the charts, edit purchase price by hand, indices in the chart, symbol check with suggestions in the watchlist. Improved: company search with result list and home exchange, protection against accidental replacement on import, update dialog countdown stops while reading, new button layout on Full HD, dark mode check boxes, help extended. Fixes: Austrian KESt on unrealized gains, import matching of sales to buys, false duplicates on import, Swissquote symbol resolution (Swiss small caps, short tickers, London shares, exchange from trading currency), "nan%" in comparison.</p>

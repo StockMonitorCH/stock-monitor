@@ -1,5 +1,5 @@
 project('stock-monitor',
-  version: '5.10.0',
+  version: '5.11.0',
   meson_version: '>= 0.59.0',
 )
 

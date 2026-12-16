@@ -1082,6 +1082,7 @@ class EntriesDialog(QDialog):
         self.btn_add.clicked.connect(self._add)
         self.btn_edit.clicked.connect(self._edit)
         self.btn_del.clicked.connect(self._delete)
+        self.table.itemSelectionChanged.connect(self._update_buttons)
         self.refresh()
 
     # ── Daten ─────────────────────────────────────────────────────────────
@@ -1102,6 +1103,44 @@ class EntriesDialog(QDialog):
             rows.append((e, bal))
         rows.reverse()
         return rows
+
+    def _row_entry(self, r):
+        """Buchung einer Tabellenzeile (None bei Käufen/Verkäufen aus dem Portfolio)."""
+        it = self.table.item(r, 0) if r >= 0 else None
+        if it is None:
+            return None, False
+        eid = it.data(Qt.ItemDataRole.UserRole)
+        if str(eid).startswith("trd:"):
+            return None, True
+        return next((e for e in self._owner.account["entries"] if e.get("id") == eid), None), False
+
+    @staticmethod
+    def _editable(e):
+        # Bearbeiten nur bei automatisch erkannten Dividenden (nicht Bank-CSV)
+        return e is not None and e.get("type") == "dividend"
+
+    def _update_buttons(self):
+        """Bearbeiten nur zeigen, wenn die Liste bearbeitbare Buchungen enthält,
+        und nur aktiv, wenn die markierte Zeile bearbeitbar ist. Löschen nur
+        aktiv, wenn die Zeile nicht aus dem Portfolio stammt."""
+        any_edit = any(self._editable(self._row_entry(r)[0])
+                       for r in range(self.table.rowCount()))
+        self.btn_edit.setVisible(any_edit)
+        rows = self.table.selectionModel().selectedRows() if self.table.selectionModel() else []
+        r = rows[0].row() if rows else -1
+        e, is_trade = self._row_entry(r)
+        self.btn_edit.setEnabled(self._editable(e))
+        self.btn_del.setEnabled(r >= 0 and not is_trade)
+        if is_trade:
+            tip = T("tip_trade")
+        elif e is not None and e.get("type") == "bank":
+            tip = T("tip_bank")
+        elif e is not None and not self._editable(e):
+            tip = T("msg_no_edit")
+        else:
+            tip = ""
+        self.btn_edit.setToolTip(tip)
+        self.btn_del.setToolTip(T("tip_trade") if is_trade else "")
 
     def refresh(self):
         fmt = self._owner._fmt
@@ -1149,6 +1188,7 @@ class EntriesDialog(QDialog):
         mode = T("lbl_mode_net") if self._owner.net_mode else T("lbl_mode_gross")
         self.sum_label.setText(T("lbl_entries_sum", n=len(rows), mode=mode,
                                  cur=self._cur, amount=fmt(total)))
+        self._update_buttons()
 
     def _export_data(self):
         headers = [self.table.horizontalHeaderItem(c).text() for c in range(self.table.columnCount())]

@@ -31,6 +31,11 @@ if exist "%SRC%\_internal\.stock_monitor_companies.json"   del /q "%SRC%\_intern
 if exist "%SRC%\_internal\.stock_monitor_sectors.json"     del /q "%SRC%\_internal\.stock_monitor_sectors.json"
 if exist "%SRC%\_internal\.stock_monitor_countries.json"   del /q "%SRC%\_internal\.stock_monitor_countries.json"
 if exist "%SRC%\_internal\.stock_monitor_age.json"         del /q "%SRC%\_internal\.stock_monitor_age.json"
+if exist "%SRC%\_internal\.stock_monitor_favorites.json"   del /q "%SRC%\_internal\.stock_monitor_favorites.json"
+:: Alle uebrigen Benutzerdateien (Einstellungen mit API-Keys, Limits, Caches)
+:: Wichtig: Das Windows-Update kopiert den ZIP-Inhalt ueber die Installation
+del /q "%SRC%\_internal\.stock_monitor_*.json" 2>nul
+del /q "%SRC%\_internal\.stock_monitor_*.pkl" 2>nul
 if exist "%SRC%\_internal\.stock_monitor_configs"          rmdir /s /q "%SRC%\_internal\.stock_monitor_configs"
 
 :: Alle .smpf-Portfolios ausser Demo löschen

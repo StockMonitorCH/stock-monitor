@@ -51,7 +51,7 @@ def _set_demo_cutoff(active: bool) -> None:
     _DEMO_CUTOFF = "2026-03-31" if active else None
 
 # ── App-Versionierung ─────────────────────────────────────────────────────────
-APP_VERSION  = "5.10.0"                            # beim Release anpassen
+APP_VERSION  = "5.11.0"                            # beim Release anpassen
 GITHUB_REPO  = "StockMonitorCH/stock-monitor"     # GitHub-Repository
 
 # ── Portable-Modus ────────────────────────────────────────────────────────────
@@ -996,6 +996,60 @@ def _suggest_symbols(raw: str, extra=(), n: int = 3) -> list:
     scored = sorted(t for t in scored if t[0] == best)
     return [t[3] for t in scored[:n]]
 
+# ── Zentrale Live-FX-Umrechnung (beliebige Währung) ─────────────────────────
+# Unterwährungen, die Yahoo als Kurswährung meldet: Kurs in 1/100 der Basiswährung
+_FX_SUBUNITS = {'GBp': ('GBP', 100.0), 'GBX': ('GBP', 100.0),
+                'ZAc': ('ZAR', 100.0), 'ZAC': ('ZAR', 100.0),
+                'ILA': ('ILS', 100.0)}
+_FX_LIVE_CACHE = {}          # (cur, target) → (rate, timestamp)
+_FX_LIVE_TTL   = 300         # Sekunden
+
+
+def _fx_split_subunit(cur):
+    """'GBp' → ('GBP', 100.0); 'DKK' → ('DKK', 1.0)."""
+    cur = (cur or 'USD').strip()
+    if cur in _FX_SUBUNITS:
+        return _FX_SUBUNITS[cur]
+    return cur.upper(), 1.0
+
+
+def _fx_live_rate(cur, target='USD'):
+    """Wie viele Einheiten 'target' für 1 Einheit 'cur' (Live-Kurs, gecacht).
+    Funktioniert für jede von Yahoo unterstützte Währung (DKK, NOK, PLN, …)
+    und berücksichtigt Unterwährungen (GBp, ZAc, ILA).
+    Gibt None zurück, wenn kein Kurs ermittelt werden konnte."""
+    import time as _t
+    base, div = _fx_split_subunit(cur)
+    tgt, tdiv = _fx_split_subunit(target)
+    if base == tgt:
+        return tdiv / div
+    key = (base, tgt)
+    hit = _FX_LIVE_CACHE.get(key)
+    if hit and _t.time() - hit[1] < _FX_LIVE_TTL:
+        return hit[0] * tdiv / div
+    rate = None
+    # 1) direktes Paar BASETGT=X, 2) inverses Paar TGTBASE=X
+    for pair, inv in ((f'{base}{tgt}=X', False), (f'{tgt}{base}=X', True)):
+        try:
+            r = float(yf.Ticker(pair).fast_info.last_price)
+            if r and r > 0 and r == r:
+                rate = 1.0 / r if inv else r
+                break
+        except Exception:
+            continue
+    # 3) über USD als Brücke
+    if rate is None and 'USD' not in (base, tgt):
+        a = _fx_live_rate(base, 'USD')
+        b = _fx_live_rate('USD', tgt)
+        if a and b:
+            rate = a * b
+    if rate is None:
+        print(f"[FX] Kein Kurs für {cur}→{target}", flush=True)
+        return None
+    _FX_LIVE_CACHE[key] = (rate, _t.time())
+    return rate * tdiv / div
+
+
 # Yahoo Finance Ticker-Map für Rohstoffe (Spot-Kurs via Forex-Feed, Fallback Futures)
 _COMMODITY_YAHOO = {
     'XAU': ('XAUUSD=X', 'GC=F'),   # Gold Spot, Fallback Gold Futures
@@ -1066,23 +1120,6 @@ class PortfolioWorker(QThread):
     # FX-Paare für Yahoo Finance + ob der Kurs invertiert werden muss
     # Yahoo XXX=X  → gibt USD/XXX  → braucht 1/rate  (JPY=X, KRW=X, HKD=X...)
     # Yahoo XXXUSD=X → gibt XXX/USD → direkt nutzbar  (EURUSD=X, CHFUSD=X...)
-    _FX_PAIRS = {
-        'JPY': ('JPY=X',    True),   # USD/JPY → invert
-        'KRW': ('KRW=X',    True),   # USD/KRW → invert
-        'HKD': ('HKD=X',    True),   # USD/HKD → invert
-        'EUR': ('EURUSD=X', False),  # EUR/USD → direkt
-        'CHF': ('CHFUSD=X', False),  # CHF/USD → direkt
-        'GBP': ('GBPUSD=X', False),  # GBP/USD → direkt
-        'GBp': ('GBPUSD=X', False),  # Pence   → direkt (÷100 später)
-        'CAD': ('CADUSD=X', False),
-        'AUD': ('AUDUSD=X', False),
-        'SEK': ('SEKUSD=X', False),
-        'NOK': ('NOKUSD=X', False),
-        'DKK': ('DKKUSD=X', False),
-        'SGD': ('SGDUSD=X', False),
-        'TWD': ('TWD=X', True),
-        'CNY': ('CNYUSD=X', False),
-    }
 
     def __init__(self, portfolio_data, parent=None):
         super().__init__(parent)
@@ -1090,25 +1127,11 @@ class PortfolioWorker(QThread):
         self._port_data = portfolio_data
 
     def _get_fx_to_usd(self, currency, fx_cache):
-        """Gibt den Faktor currency→USD zurück (cached). Korrekte Yahoo-Logik."""
+        """Gibt den Faktor currency→USD zurück (cached). Jede Währung unterstützt."""
         if currency in ('USD', ''):
             return 1.0
-        if currency in fx_cache:
-            return fx_cache[currency]
-        entry = self._FX_PAIRS.get(currency)
-        if not entry:
-            fx_cache[currency] = 1.0
-            return 1.0
-        pair, invert = entry
-        try:
-            rate = float(yf.Ticker(pair).fast_info.last_price)
-            if invert:
-                rate = 1.0 / rate if rate > 0 else 1.0  # USD/XXX → XXX/USD
-            if currency == 'GBp':
-                rate = rate / 100  # Pence → Pounds
-            fx_cache[currency] = rate
-        except Exception:
-            fx_cache[currency] = 1.0
+        if currency not in fx_cache:
+            fx_cache[currency] = _fx_live_rate(currency, 'USD') or 1.0
         return fx_cache[currency]
 
     def run(self):
@@ -4087,6 +4110,7 @@ class CompareDialog(QDialog):
             row3.addWidget(_indent)
             self._cb_row = row3
             row3.addWidget(self._make_add_stock_btn())
+            row3.addWidget(self._make_fav_combo())
             self._restore_extra_stocks()
             header_container.addWidget(_ex_host)
 
@@ -4105,6 +4129,7 @@ class CompareDialog(QDialog):
                 header.addWidget(checkbox)
             self._cb_row = header
             header.addWidget(self._make_add_stock_btn())
+            header.addWidget(self._make_fav_combo())
             self._restore_extra_stocks()
             header.addWidget(QLabel("   |   "))
             header.addWidget(QLabel(TR("lbl_period")))
@@ -4171,6 +4196,38 @@ class CompareDialog(QDialog):
         self._add_stock_btn.clicked.connect(self._add_external_stock)
         return self._add_stock_btn
 
+    def _make_fav_combo(self):
+        """Dropdown: Aktie aus den Favoriten zum Vergleich hinzufügen."""
+        self._fav_combo = QComboBox()
+        self._fav_combo.setToolTip(TR("tip_compare_add_favorite"))
+        self._fav_combo.addItem(TR("combo_favorites"))
+        favs = getattr(self._main_app, 'favorites', None) or []
+        for fav in sorted({str(f).upper() for f in favs if f}):
+            self._fav_combo.addItem(fav)
+        self._fav_combo.setEnabled(self._fav_combo.count() > 1)
+        self._fav_combo.activated.connect(self._on_fav_selected)
+        return self._fav_combo
+
+    def _on_fav_selected(self, idx):
+        if idx <= 0:
+            return
+        sym = self._fav_combo.itemText(idx)
+        # Zurück auf Platzhalter, damit dieselbe Aktie erneut gewählt werden kann
+        self._fav_combo.setCurrentIndex(0)
+        name = ''
+        try:
+            app = self._main_app
+            for c in getattr(app, 'charts', []) or []:
+                if (getattr(c, 'symbol', '') or '').upper() == sym:
+                    name = getattr(c, 'company_name', '') or ''
+                    break
+            if not name:
+                # Firmennamen-Cache der Übersicht
+                name = (getattr(app, '_company_cache', None) or {}).get(sym, '') or ''
+        except Exception:
+            pass
+        self._add_symbol(sym, name)
+
     MAX_EXTRA_STOCKS = 4   # mehr passt nicht in die Kopfzeile
 
     def _extra_count(self):
@@ -4183,6 +4240,11 @@ class CompareDialog(QDialog):
         self._add_stock_btn.setToolTip(
             TR("tip_compare_extra_full", n=self.MAX_EXTRA_STOCKS) if full
             else TR("tip_compare_add_stock"))
+        # Favoriten bleiben aktiv: bereits vorhandene Aktien werden nur angehakt,
+        # bei vollem Platz erscheint ein Hinweis
+        fc = getattr(self, '_fav_combo', None)
+        if fc is not None:
+            fc.setToolTip(TR("tip_compare_add_favorite"))
 
     @staticmethod
     def _load_extra_stocks():
@@ -4257,7 +4319,13 @@ class CompareDialog(QDialog):
         dlg = NameSearchDialog(self)
         if dlg.exec() != QDialog.DialogCode.Accepted or not dlg.result_symbol:
             return
-        sym = dlg.result_symbol.upper()
+        self._add_symbol(dlg.result_symbol.upper(), dlg.result_name)
+
+    def _add_symbol(self, sym, name):
+        """Symbol zum Vergleich hinzufügen (aus Namenssuche oder Favoriten)."""
+        sym = (sym or '').upper()
+        if not sym:
+            return
         # Schon vorhanden → nur anhaken
         for chart, cb in zip(self.charts, self.chart_checkboxes):
             if (chart.symbol or "").upper() == sym:
@@ -4270,7 +4338,7 @@ class CompareDialog(QDialog):
             QMessageBox.information(self, TR("msg_title_info"),
                                     TR("tip_compare_extra_full", n=self.MAX_EXTRA_STOCKS))
             return
-        checkbox = self._insert_extra_checkbox(sym, dlg.result_name)
+        checkbox = self._insert_extra_checkbox(sym, name)
         checkbox.blockSignals(True)
         checkbox.setChecked(True)
         checkbox.blockSignals(False)
@@ -5329,6 +5397,13 @@ class Performance3DDialog(QDialog):
             traceback.print_exc()
 
 
+def _resolve_symbol(raw, strict=False, trade_cur=None):
+    """Symbol mit Börsen-Suffix auflösen (z.B. 285A → 285A.T, SREN → SREN.SW).
+    Nutzt dieselbe Logik wie die Kauf-Erfassung (PortfolioDialog.resolve_symbol,
+    die nicht auf self zugreift)."""
+    return PortfolioDialog.resolve_symbol(None, raw, strict=strict, trade_cur=trade_cur)
+
+
 class FavoritesDialog(QDialog):
     """Dialog zum Verwalten der Favoriten-Liste"""
     
@@ -5408,6 +5483,30 @@ class FavoritesDialog(QDialog):
         
         self.setLayout(layout)
     
+    def _resolve_inputs(self, symbols):
+        """Eingaben ohne Börsen-Suffix über Yahoo auflösen (z.B. 285A → 285A.T).
+        Gibt (aufgelöste Symbole, Liste der Korrekturen 'ALT → NEU') zurück."""
+        out, changed = [], []
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            for sym in symbols:
+                sym = (sym or '').strip().upper()
+                if not sym:
+                    continue
+                new = sym
+                # Mit Suffix, Index (^), Währung (=), Krypto (-) → unverändert
+                if not any(c in sym for c in '.^=-'):
+                    try:
+                        new = (_resolve_symbol(sym) or sym).upper()
+                    except Exception:
+                        new = sym
+                if new != sym:
+                    changed.append(f"{sym} → {new}")
+                out.append(new)
+        finally:
+            QApplication.restoreOverrideCursor()
+        return out, changed
+
     def add_from_input(self):
         """Füge Favoriten aus dem Eingabefeld hinzu"""
         text = self.input_field.text().strip()
@@ -5415,7 +5514,7 @@ class FavoritesDialog(QDialog):
             return
         
         # Split by comma
-        symbols = [s.strip().upper() for s in text.split(',')]
+        symbols, changed = self._resolve_inputs(text.split(','))
         
         added = 0
         for symbol in symbols:
@@ -5424,9 +5523,12 @@ class FavoritesDialog(QDialog):
                 self.favorites_list.addItem(symbol)
                 added += 1
         
-        if added > 0:
+        if added > 0 or changed:
             self.input_field.clear()
-            QMessageBox.information(self, "Hinzugefügt", TR("msg_added_symbols", added=added))
+            msg = TR("msg_added_symbols", added=added)
+            if changed:
+                msg += "\n\n" + TR("msg_fav_symbols_corrected", pairs=", ".join(changed))
+            QMessageBox.information(self, "Hinzugefügt", msg)
     
     def add_favorite(self):
         """Füge einen Favoriten hinzu"""
@@ -5439,10 +5541,14 @@ class FavoritesDialog(QDialog):
         )
         
         if ok and symbol:
-            symbol = symbol.upper().strip()
+            resolved, changed = self._resolve_inputs([symbol])
+            symbol = resolved[0] if resolved else ''
             if symbol and symbol not in self.favorites:
                 self.favorites.append(symbol)
                 self.favorites_list.addItem(symbol)
+            if changed:
+                QMessageBox.information(self, TR("title_favorites"),
+                    TR("msg_fav_symbols_corrected", pairs=", ".join(changed)))
     
     def remove_favorite(self):
         """Entferne ausgewählten Favoriten"""
@@ -9347,12 +9453,6 @@ class PortfolioDialog(QMainWindow):
             done = pyqtSignal(dict, dict, dict, dict)   # price_map, overview_map, sector_map, industry_map
             progress = pyqtSignal(int, int, str)
 
-            _FX_PAIRS = {
-                'JPY':('JPY=X',True),'KRW':('KRW=X',True),'HKD':('HKD=X',True),
-                'EUR':('EURUSD=X',False),'CHF':('CHFUSD=X',False),'GBP':('GBPUSD=X',False),
-                'GBp':('GBPUSD=X',False),'CAD':('CADUSD=X',False),'AUD':('AUDUSD=X',False),
-                'SEK':('SEKUSD=X',False),'SGD':('SGDUSD=X',False),'TWD':('TWD=X',True),
-            }
 
             def __init__(self, portfolio_data, sector_cache, industry_cache=None, company_cache=None, parent=None):
                 super().__init__(parent)
@@ -9362,34 +9462,15 @@ class PortfolioDialog(QMainWindow):
                 self._ccache = dict(company_cache or {})
 
             def _get_fx(self, cur, cache_usd, cache_chf):
-                """Gibt (fx_to_usd, fx_to_chf) zurück – gecacht."""
+                """Gibt (fx_to_usd, fx_to_chf) zurück – gecacht. Jede Währung unterstützt."""
                 if cur in ('USD',''):
                     return 1.0, cache_chf.get('USD_CHF', 1.0)
-                # → USD
                 if cur not in cache_usd:
-                    entry = self._FX_PAIRS.get(cur)
-                    if entry:
-                        pair, inv = entry
-                        try:
-                            import yfinance as yf
-                            r = float(yf.Ticker(pair).fast_info.last_price)
-                            if inv: r = 1.0/r if r>0 else 1.0
-                            if cur == 'GBp': r /= 100
-                            cache_usd[cur] = r
-                        except Exception:
-                            cache_usd[cur] = 1.0
-                    else:
-                        cache_usd[cur] = 1.0
-                # → CHF
+                    cache_usd[cur] = _fx_live_rate(cur, 'USD') or 1.0
                 ck = f'{cur}_CHF'
                 if ck not in cache_chf:
-                    try:
-                        import yfinance as yf
-                        r = float(yf.Ticker(f'{cur}CHF=X').fast_info.last_price)
-                        if cur == 'GBp': r /= 100
-                        cache_chf[ck] = r
-                    except Exception:
-                        cache_chf[ck] = cache_usd.get(cur, 1.0) * cache_chf.get('USD_CHF', 1.0)
+                    r = _fx_live_rate(cur, 'CHF')
+                    cache_chf[ck] = r if r else cache_usd[cur] * cache_chf.get('USD_CHF', 1.0)
                 return cache_usd[cur], cache_chf[ck]
 
             def run(self):
@@ -9979,13 +10060,16 @@ class PortfolioDialog(QMainWindow):
             self._save_aib_filters(schedule=False)
 
     def _secure_payload(self) -> dict:
-        return dict(price_cache=self._sector_cache, sector_cache=self._sector_cache,
+        # Kein Kurs-Cache: wird beim Laden nicht gelesen (Kurse sind ohnehin veraltet)
+        return dict(sector_cache=self._sector_cache,
                     notes=self._portfolio_notes, div_account=self._div_account,
                     closed=self._closed_positions, settings=self._portfolio_settings())
 
     def _start_secure_session(self, session, save_now=True):
         """Sitzung setzen (None = beenden) und Anzeige aktualisieren."""
         self._pf_session = session
+        # Neue Sitzung speichert den aktuellen Stand, beendete Sitzung = neu geladen
+        self._pf_locked_dirty = False
         self._pf_session_backed_up = False
         self._pf_last_backup = 0.0
         self._pf_save_error_shown = False
@@ -9999,6 +10083,15 @@ class PortfolioDialog(QMainWindow):
 
     def _schedule_secure_save(self, delay=1500):
         if not getattr(self, '_pf_session', None):
+            # Gesperrt: Änderung steht nur in der Übersicht → merken, damit beim
+            # Öffnen eines Portfolios davor gewarnt werden kann
+            try:
+                name = self._get_active_portfolio_name()
+                if (name and name != "Demo" and _DB_IMPORT_OK
+                        and _pdb.portfolio_exists(name)):
+                    self._pf_locked_dirty = True
+            except Exception:
+                pass
             return
         t = getattr(self, '_secure_timer', None)
         if t is None:
@@ -10896,7 +10989,12 @@ class PortfolioDialog(QMainWindow):
                 new_sectors   = data.get("sector_cache", {})
 
                 # Fragen: Ersetzen, Zusammenführen oder Abbrechen?
-                if self.portfolio_data:
+                _active_now = self._get_active_portfolio_name()
+                _dirty = bool(getattr(self, '_pf_locked_dirty', False)) and \
+                    not getattr(self, '_pf_session', None)
+                _same = (_dirty and e["type"] == "smpf" and password is not None
+                         and e["name"] == _active_now)
+                if self.portfolio_data or _dirty:
                     n_exist_sym = len(self.portfolio_data)
                     n_exist_pos = sum(len(v) for v in self.portfolio_data.values())
                     n_new_sym   = len(new_positions)
@@ -10910,6 +11008,18 @@ class PortfolioDialog(QMainWindow):
                         TR("lbl_merge_new_portfolio", name=e['name'], sym=n_new_sym, pos=n_new_pos) + "<br><br>" +
                         TR("lbl_merge_what_happens")
                     ))
+                    if _dirty:
+                        _warn = QLabel(TR("lbl_open_unsaved_warning", name=_active_now))
+                        _warn.setWordWrap(True)
+                        _warn.setStyleSheet(
+                            "color:#7a4a00; background:#fff3cd; border:1px solid #f0c36d;"
+                            "border-radius:4px; padding:6px;")
+                        ml.addWidget(_warn)
+                    btn_keep = None
+                    if _same:
+                        btn_keep = QPushButton(TR("btn_open_keep_unlock"))
+                        btn_keep.setStyleSheet("padding:8px;text-align:left;font-weight:bold;")
+                        ml.addWidget(btn_keep)
                     btn_replace = QPushButton(f"🔄 {TR('btn_replace_portfolio', name=e['name'])}")
                     btn_merge   = QPushButton(TR("btn_merge_portfolios"))
                     btn_cancel2 = QPushButton(TR("btn_cancel"))
@@ -10924,11 +11034,31 @@ class PortfolioDialog(QMainWindow):
                     btn_replace.clicked.connect(_replace)
                     btn_merge.clicked.connect(_merge)
                     btn_cancel2.clicked.connect(merge_dlg.reject)
+                    if btn_keep is not None:
+                        def _keep(): merge_result[0]='keep'; merge_dlg.accept()
+                        btn_keep.clicked.connect(_keep)
                     if merge_dlg.exec() != QDialog.DialogCode.Accepted:
                         return
                     action = merge_result[0]
                 else:
                     action = 'replace'
+
+                if action == 'keep':
+                    # Aktuellen Stand behalten und entsperren (wie Link „Entsperren“):
+                    # Passwort ist bereits geprüft → Sitzung starten, die den Stand
+                    # der Übersicht ins Portfolio speichert. Vorherige Version wird
+                    # vorher gesichert.
+                    try:
+                        _sess_keep = _pdb.open_session(e["name"], password)
+                    except Exception as ex:
+                        QMessageBox.warning(dlg, TR("msg_title_error"), str(ex))
+                        return
+                    self._start_secure_session(_sess_keep)
+                    self._secure_backup(force=True, reason="session")
+                    QMessageBox.information(dlg, TR("msg_title_info"),
+                                            TR("msg_open_kept_unlocked", name=e["name"]))
+                    dlg.accept()
+                    return
 
                 _session_for = None        # Name, in den ab jetzt automatisch gespeichert wird
                 if action == 'merge':
@@ -11029,6 +11159,8 @@ class PortfolioDialog(QMainWindow):
                     self._start_secure_session(_session_for[1], save_now=False)
                     self._secure_backup(force=True, reason="session")
                 self.save_portfolio()
+                # Frisch geladen: keine ungespeicherten Änderungen
+                self._pf_locked_dirty = False
                 self._invalidate_cache()
                 self._update_portfolio_name_label(_active)
                 dlg.accept()
@@ -11541,7 +11673,7 @@ class PortfolioDialog(QMainWindow):
         return TR("tip_pf_unsaved")
 
     def _fit_ov_name_label(self):
-        """Full HD: Namensanzeige in der Button-Zeile nie schmaler als ihr Text.
+        """Full HD: Namensanzeige (Mitte der Währungszeile) nie schmaler als ihr Text.
         Unter Windows misst Qt kursiven Text + Farb-Emoji (🔒) zu knapp →
         „Entsperren“ wurde rechts abgeschnitten; daher feste Breite + Reserve."""
         lbl = getattr(self, '_portfolio_name_label_ov', None)
@@ -12333,7 +12465,10 @@ class PortfolioDialog(QMainWindow):
                 end    = (buy_dt + timedelta(days=7)).strftime("%Y-%m-%d")
                 # FX-Ticker: z.B. USDCHF=X (wie viele CHF pro USD)
                 # EUR→CHF: EURCHF=X, JPY→CHF: JPYCHF=X
-                _fx_base  = 'GBP' if instrument_currency == 'GBp' else instrument_currency
+                _fx_base, _fx_div = _fx_split_subunit(instrument_currency)
+                if _fx_base == 'CHF':
+                    _fx_hist_cache[cache_key] = 1.0 / _fx_div
+                    return 1.0 / _fx_div
                 fx_ticker = f"{_fx_base}CHF=X"
                 hist = yf.Ticker(fx_ticker).history(start=start, end=end, auto_adjust=False)
                 if hist.empty:
@@ -12343,9 +12478,8 @@ class PortfolioDialog(QMainWindow):
                 after = hist[hist.index >= buy_dt]
                 row   = after.iloc[0] if not after.empty else hist.iloc[-1]
                 rate  = float(row['Close'])
-                # GBp (pence): divide by 100
-                if instrument_currency == 'GBp':
-                    rate /= 100
+                # Unterwährungen (GBp, ZAc, ILA): durch 100 teilen
+                rate /= _fx_div
                 _fx_hist_cache[cache_key] = rate
                 return rate
             except Exception:
@@ -14092,7 +14226,9 @@ class PortfolioDialog(QMainWindow):
         tax_btn_ov = _make_ov_btn(TR("btn_taxes"), TR("tip_taxes_ov"), 115)
         tax_btn_ov.setStyleSheet("padding: 2px 10px;")
         # Schmales Leerzeichen vorne für optische Zentrierung (Text kürzer als Schliessen)
-        tax_btn_ov.setText("\u2004\u2004\u2004" + tax_btn_ov.text())
+        # Full HD: ohne Füll-Leerzeichen, der Platz fehlt sonst den anderen Buttons
+        tax_btn_ov.setText(TR("btn_taxes").strip() if _ov_is_fullhd
+                           else "\u2004\u2004\u2004" + tax_btn_ov.text())
         _tax_btn_ref = [tax_btn_ov]
         tax_btn_ov.clicked.connect(_make_tax_popup(_tax_btn_ref))
 
@@ -14180,25 +14316,27 @@ class PortfolioDialog(QMainWindow):
                 val_usd   = d['value_usd']
                 price_usd = d['price_usd']
 
+                # Wie die Bildschirm-Übersicht: Beträge = USD-Wert × Anzeige-Kurs
+                # (fx ist USD→Anzeigewährung); nur die Prozente auf CHF-Basis
+                # mit dem Kurs am Kauftag, falls vorhanden.
+                pnl_val   = val_usd - cost_usd
+                cost_disp = cost_usd * fx
+                val_disp  = val_usd  * fx
+                avg_disp  = (cost_usd / qty * fx) if qty > 0 else 0
+                pnl_disp  = pnl_val  * fx
+
                 cost_chf = d.get('cost_chf', 0)
                 val_chf  = d.get('value_chf', 0)
                 if cost_chf > 0 and val_chf > 0:
-                    pnl_val  = val_chf - cost_chf
-                    pnl_pct  = pnl_val / cost_chf * 100
-                    cost_disp = cost_chf * fx
-                    val_disp  = val_chf  * fx
-                    avg_disp  = cost_chf / qty * fx if qty > 0 else 0
-                    pnl_disp  = pnl_val * fx
+                    pnl_pct = (val_chf - cost_chf) / cost_chf * 100
                 else:
-                    pnl_val  = val_usd - cost_usd
-                    pnl_pct  = pnl_val / cost_usd * 100 if cost_usd > 0 else 0
-                    cost_disp = cost_usd * fx
-                    val_disp  = val_usd  * fx
-                    avg_disp  = (cost_usd / qty * fx) if qty > 0 else 0
-                    pnl_disp  = pnl_val  * fx
+                    pnl_pct = pnl_val / cost_usd * 100 if cost_usd > 0 else 0
 
                 share        = val_usd / total_val_usd * 100 if total_val_usd else 0
-                perf_contrib = pnl_val / total_cost_usd * 100 if total_cost_usd else 0
+                if cost_chf > 0 and val_chf > 0 and total_cost_chf > 0:
+                    perf_contrib = (val_chf - cost_chf) / total_cost_chf * 100
+                else:
+                    perf_contrib = pnl_val / total_cost_usd * 100 if total_cost_usd else 0
 
                 w52h = d.get('w52_high')
                 w52l = d.get('w52_low')
@@ -14234,10 +14372,15 @@ class PortfolioDialog(QMainWindow):
                 return _get_overview_export_data_simple()
 
             # Summenzeile
-            tv  = total_val_chf  * fx if total_val_chf  else total_val_usd  * fx
-            tc  = total_cost_chf * fx if total_cost_chf else total_cost_usd * fx
+            # Wie die Total-Zeile der Übersicht: Beträge aus USD × Kurs,
+            # Prozent auf CHF-Basis (Kurs am Kauftag), falls vorhanden
+            tv  = total_val_usd  * fx
+            tc  = total_cost_usd * fx
             tp  = tv - tc
-            tpp = tp / tc * 100 if tc > 0 else 0
+            if total_cost_chf > 0 and total_val_chf > 0:
+                tpp = (total_val_chf - total_cost_chf) / total_cost_chf * 100
+            else:
+                tpp = tp / tc * 100 if tc > 0 else 0
             rows.append(('', '', '', '', '', '', '', '', '', '', '', '', ''))
             rows.append((
                 'GESAMT', '', '', '',
@@ -14435,22 +14578,6 @@ class PortfolioDialog(QMainWindow):
         _add_btn(close_btn_top, 1 if _ov_is_fullhd else 2)
 
         if _ov_is_fullhd:
-            self._ov_name_label_4k = False
-            self._portfolio_name_label_ov = QLabel()
-            _active = self._get_active_portfolio_name()
-            if _active:
-                self._portfolio_name_label_ov.setText(f"<i>Portfolio: <b>{_active}</b></i>")
-            else:
-                self._portfolio_name_label_ov.setText(TR("lbl_no_portfolio_loaded"))
-            self._portfolio_name_label_ov.setStyleSheet("color: #2980b9; font-size: 11px; padding-left: 4px;")
-            self._setup_name_label(self._portfolio_name_label_ov)
-            if _active:
-                self._portfolio_name_label_ov.setText(
-                    f"<i>Portfolio: <b>{_active}</b></i>"
-                    + self._portfolio_status_html(_active, compact=True))
-            self._fit_ov_name_label()
-            _btn_bot.insertWidget(0, self._portfolio_name_label_ov)
-            _btn_bot.insertSpacing(1, 8)
             _btn_bot.addStretch()
             dlg_layout.addLayout(_btn_top)
             dlg_layout.addLayout(_btn_bot)
@@ -14580,8 +14707,16 @@ class PortfolioDialog(QMainWindow):
             top_row.addWidget(right_w, 1)
 
         else:
-            # Full HD: original Layout
-            top_row.addWidget(QLabel(TR("lbl_currency_bold")))
+            # Full HD: links Währung + Hinweis, Mitte Portfolio-Name + „Entsperren“,
+            # rechts Status. Links und rechts gleich gewichtet, Mitte ohne Dehnung
+            # → Name steht in der Fenstermitte (Button-Zeile bleibt frei)
+            left_w = QWidget()
+            left_lay = QHBoxLayout(left_w)
+            left_lay.setContentsMargins(0, 0, 0, 0)
+            right_w = QWidget()
+            right_lay = QHBoxLayout(right_w)
+            right_lay.setContentsMargins(0, 0, 0, 0)
+            left_lay.addWidget(QLabel(TR("lbl_currency_bold")))
             cur_btns = {}
             for cur in ['USD', 'CHF', 'EUR', 'GBP']:
                 b = QPushButton(cur)
@@ -14590,20 +14725,43 @@ class PortfolioDialog(QMainWindow):
                 b.setStyleSheet("QPushButton:checked{background:#2980b9;color:white;font-weight:bold;}"
                                 "QPushButton{padding:3px 8px;}")
                 cur_btns[cur] = b
-                top_row.addWidget(b)
+                left_lay.addWidget(b)
             cur_btns[self._ov_currency].setChecked(True)
-            top_row.addSpacing(20)
+            left_lay.addSpacing(20)
             hint = QLabel(TR("lbl_click_hint"))
             hint.setStyleSheet("color:#7f8c8d; font-size:11px;")
-            top_row.addWidget(hint)
-            top_row.addStretch()
+            left_lay.addWidget(hint)
+            left_lay.addStretch()
+            top_row.addWidget(left_w, 1)
+
+            # --- Mitte: Portfolio-Name ---
+            self._ov_name_label_4k = False
+            self._portfolio_name_label_ov = QLabel()
+            _active = self._get_active_portfolio_name()
+            if _active:
+                self._portfolio_name_label_ov.setText(f"<i>Portfolio: <b>{_active}</b></i>")
+            else:
+                self._portfolio_name_label_ov.setText(TR("lbl_no_portfolio_loaded"))
+            self._portfolio_name_label_ov.setStyleSheet("color: #2980b9; font-size: 11px;")
+            self._portfolio_name_label_ov.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            self._setup_name_label(self._portfolio_name_label_ov)
+            if _active:
+                self._portfolio_name_label_ov.setText(
+                    f"<i>Portfolio: <b>{_active}</b></i>"
+                    + self._portfolio_status_html(_active, compact=True))
+            self._fit_ov_name_label()
+            top_row.addWidget(self._portfolio_name_label_ov, 0)
+
+            # --- Rechts: Status ---
+            right_lay.addStretch()
             status_label = QLabel(TR("status_loading_prices"))
             self._ov_status_label = status_label
             try:
                 status_label.setStyleSheet("color:#2980b9; font-style:italic;")
             except RuntimeError:
                 pass
-            top_row.addWidget(status_label)
+            right_lay.addWidget(status_label)
+            top_row.addWidget(right_w, 1)
 
         dlg_layout.addLayout(top_row)
 
@@ -15376,57 +15534,22 @@ class PortfolioDialog(QMainWindow):
         class OverviewWorker(QThread):
             progress   = pyqtSignal(int, int, str)
             data_ready = pyqtSignal(dict)
-            _FX = {
-                'JPY': ('JPY=X',    True),
-                'KRW': ('KRW=X',    True),
-                'HKD': ('HKD=X',    True),
-                'EUR': ('EURUSD=X', False),
-                'CHF': ('CHFUSD=X', False),
-                'GBP': ('GBPUSD=X', False),
-                'GBp': ('GBPUSD=X', False),
-                'CAD': ('CADUSD=X', False),
-                'AUD': ('AUDUSD=X', False),
-                'SEK': ('SEKUSD=X', False),
-                'SGD': ('SGDUSD=X', False),
-                'TWD': ('TWD=X', True),
-            }
             def __init__(self, pdata, parent=None):
                 super().__init__(parent)
                 self._data = pdata
             def _fx(self, cur, cache):
                 if cur in ('USD', ''): return 1.0
-                if cur in cache:       return cache[cur]
-                entry = self._FX.get(cur)
-                if not entry:
-                    cache[cur] = 1.0; return 1.0
-                pair, inv = entry
-                try:
-                    import yfinance as yf
-                    r = float(yf.Ticker(pair).fast_info.last_price)
-                    if inv: r = 1.0/r if r > 0 else 1.0
-                    if cur == 'GBp': r /= 100
-                    cache[cur] = r
-                except Exception:
-                    cache[cur] = 1.0
+                if cur not in cache:
+                    cache[cur] = _fx_live_rate(cur, 'USD') or 1.0
                 return cache[cur]
             def _fx_to_chf(self, cur, cache):
                 """Gibt zurück: wie viele CHF pro 1 Einheit 'cur' (heute)."""
                 if cur in ('CHF', ''):
                     return 1.0
                 ck = f"{cur}_CHF"
-                if ck in cache:
-                    return cache[ck]
-                try:
-                    import yfinance as yf
-                    ticker = f"{cur}CHF=X"
-                    rate = float(yf.Ticker(ticker).fast_info.last_price)
-                    if cur == 'GBp':
-                        rate /= 100
-                    cache[ck] = rate
-                    return rate
-                except Exception:
-                    cache[ck] = 1.0
-                    return 1.0
+                if ck not in cache:
+                    cache[ck] = _fx_live_rate(cur, 'CHF') or 1.0
+                return cache[ck]
 
             def run(self):
                 import yfinance as yf
@@ -17926,6 +18049,9 @@ class PortfolioDialog(QMainWindow):
         dark_mode = palette.color(QPalette.ColorRole.Window).lightness() < 128
 
         def _run_stage1():
+            # Währung der Übersicht übernehmen (Werte im Cache sind in USD)
+            _pa_cur = getattr(self, '_ov_currency', 'USD') or 'USD'
+            _pa_fx  = (getattr(self, '_ov_fx', None) or {}).get(_pa_cur, 1.0)
             return analyze_portfolio(
                 portfolio_data=self.portfolio_data,
                 price_cache=self._price_cache or {},
@@ -17933,6 +18059,9 @@ class PortfolioDialog(QMainWindow):
                 limits=self._limits or {},
                 language=get_language(),
                 dark_mode=dark_mode,
+                currency=_pa_cur,
+                fx=_pa_fx,
+                ov_data=getattr(self, '_ov_data', None) or {},
             )
 
         result = _run_stage1()
@@ -18307,9 +18436,14 @@ class PortfolioDialog(QMainWindow):
                 if is_crypto(sym) or _is_commodity(sym) or '=' in sym: continue
                 d = price_cache.get(sym, {})
                 if not isinstance(d, dict) or not d.get('price_usd'): continue
+                # Yahoo liefert Dividenden in der Kurswährung (z.B. GBp, DKK, EUR)
+                # → mit demselben Kurs wie Einstand/Wert nach USD umrechnen
+                _px = d.get('price')
+                _fx = (d['price_usd'] / _px) if _px else 1.0
                 syms_data.append({'sym': sym,
                     'val':  d.get('value_usd', 0),
                     'cost': d.get('cost_usd', 0),
+                    'fx':   _fx,
                     'qty':  d.get('qty', sum(p['quantity'] for p in positions))})
             if not syms_data:
                 try:
@@ -18387,7 +18521,7 @@ class PortfolioDialog(QMainWindow):
                                               auto_adjust=True, actions=True)
                             if 'Dividends' in hist.columns:
                                 divs = hist['Dividends'][hist['Dividends'] > 0]
-                                sym_div_usd = float(divs.sum()) * qty
+                                sym_div_usd = float(divs.sum()) * qty * entry.get('fx', 1.0)
                                 total_div_usd += sym_div_usd
                         except Exception:
                             pass
@@ -19658,7 +19792,6 @@ class PortfolioDialog(QMainWindow):
                 password = pw_dlg.get_password()
                 try:
                     path = _pdb.save_portfolio(name, new_pdata, password,
-                                               price_cache=self._sector_cache,
                                                sector_cache=self._sector_cache)
                     n_pos = sum(len(v) for v in new_pdata.values())
                     QMessageBox.information(dialog, TR("msg_title_saved"),
@@ -20137,28 +20270,11 @@ class PortfolioDialog(QMainWindow):
 
                             # Währung pro Symbol
                             self.prog.emit(TR("status_get_currencies"))
-                            FX_PAIRS = {
-                                "CHF":("CHFUSD=X",False),"EUR":("EURUSD=X",False),
-                                "GBP":("GBPUSD=X",False),"GBp":("GBPUSD=X",False),
-                                "CAD":("CADUSD=X",False),"JPY":("JPYUSD=X",False),
-                                "AUD":("AUDUSD=X",False),"HKD":("HKDUSD=X",False),
-                                "NOK":("NOKUSD=X",False),"SEK":("SEKUSD=X",False),
-                                "DKK":("DKKUSD=X",False),
-                            }
                             fx_usd = {}
                             def get_fx(cur):
                                 if cur in ("USD",""):  return 1.0
-                                if cur in fx_usd:      return fx_usd[cur]
-                                e = FX_PAIRS.get(cur)
-                                if not e: fx_usd[cur]=1.0; return 1.0
-                                pair, inv = e
-                                try:
-                                    r = float(_yf_w.Ticker(pair).fast_info.last_price)
-                                    if inv: r = 1.0/r if r>0 else 1.0
-                                    if cur=="GBp": r/=100.0
-                                    fx_usd[cur] = r
-                                except Exception:
-                                    fx_usd[cur] = 1.0
+                                if cur not in fx_usd:
+                                    fx_usd[cur] = _fx_live_rate(cur, "USD") or 1.0
                                 return fx_usd[cur]
 
                             sym_cur = {}
@@ -26973,24 +27089,11 @@ class PortfolioDialog(QMainWindow):
                             except Exception: pass
                         sector_map[sym] = _SECTOR_ALIASES.get(sector, sector) if sector else 'Unknown'
                         if industry: industry_map[sym] = industry
-                    _FX_PAIRS = {
-                        'JPY':('JPY=X',True),'KRW':('KRW=X',True),'HKD':('HKD=X',True),
-                        'EUR':('EURUSD=X',False),'CHF':('CHFUSD=X',False),'GBP':('GBPUSD=X',False),
-                        'GBp':('GBPUSD=X',False),'CAD':('CADUSD=X',False),'AUD':('AUDUSD=X',False),
-                        'SEK':('SEKUSD=X',False),'SGD':('SGDUSD=X',False),'TWD':('TWD=X',True),}
                     fx_cache = {}
                     def _get_fx(cur):
                         if cur in ('USD',''): return 1.0
-                        if cur in fx_cache: return fx_cache[cur]
-                        entry = _FX_PAIRS.get(cur)
-                        if not entry: fx_cache[cur]=1.0; return 1.0
-                        pair, invert = entry
-                        try:
-                            r = float(yf.Ticker(pair).fast_info.last_price)
-                            if invert: r = 1.0/r if r>0 else 1.0
-                            if cur=='GBp': r/=100
-                            fx_cache[cur]=r
-                        except Exception: fx_cache[cur]=1.0
+                        if cur not in fx_cache:
+                            fx_cache[cur] = _fx_live_rate(cur, 'USD') or 1.0
                         return fx_cache[cur]
                     for sym in symbols_all:
                         step += 1; self.progress.emit(step, total, sym)

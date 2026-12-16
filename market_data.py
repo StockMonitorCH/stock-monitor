@@ -328,16 +328,19 @@ _SPECIAL_CLOSED = {
 # Feiertage nach Mondkalender – nur aus offiziellen Kalendern (HKEX) eintragen
 _MANUAL_HOLIDAYS = {
     "Hong Kong Stock Exchange": [
+        # Quelle: gov.hk/en/about/abouthk/holiday/<Jahr>.htm (Samstage entfallen)
         # 2026
         date(2026, 1, 1),   date(2026, 2, 17),  date(2026, 2, 18),
         date(2026, 2, 19),  date(2026, 4, 3),   date(2026, 4, 6),
-        date(2026, 5, 1),   date(2026, 7, 1),   date(2026, 10, 1),
-        date(2026, 12, 25), date(2026, 12, 26),
+        date(2026, 4, 7),   date(2026, 5, 1),   date(2026, 5, 25),
+        date(2026, 6, 19),  date(2026, 7, 1),   date(2026, 10, 1),
+        date(2026, 10, 19), date(2026, 12, 25),
         # 2027
-        date(2027, 1, 1),   date(2027, 2, 6),   date(2027, 2, 7),
-        date(2027, 2, 8),   date(2027, 3, 26),  date(2027, 3, 29),   # Karfreitag/Ostermontag
-        date(2027, 5, 1),   date(2027, 7, 1),   date(2027, 10, 1),
-        date(2027, 12, 25), date(2027, 12, 27),
+        date(2027, 1, 1),   date(2027, 2, 8),   date(2027, 2, 9),
+        date(2027, 3, 26),  date(2027, 3, 29),  date(2027, 4, 5),
+        date(2027, 5, 13),  date(2027, 6, 9),   date(2027, 7, 1),
+        date(2027, 9, 16),  date(2027, 10, 1),  date(2027, 10, 8),
+        date(2027, 12, 27),
     ],
 }
 

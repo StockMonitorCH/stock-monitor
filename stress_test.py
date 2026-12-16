@@ -288,7 +288,8 @@ def show_stress_test_dialog(parent, portfolio_value: float, currency: str = "USD
         svr = [(s, v * fx) for s, v in mw._get_symbols_values_for_risk()]
         show_komplex_dialog(dialog, svr, cur)
 
-    komplex_btn = QPushButton("▦ Komplex")
+    from translations import TR
+    komplex_btn = QPushButton(TR("btn_komplex"))
     komplex_btn.setMinimumHeight(30)
     komplex_btn.setStyleSheet("padding:2px 14px;")
     komplex_btn.clicked.connect(_open_komplex)
