@@ -1,8 +1,8 @@
 # Nächstes Release – Änderungsprotokoll
 
-> Diese Datei sammelt alle Änderungen seit v5.10.0 für die GitHub-Release-Beschreibung (Release: v5.11.0).
+> Diese Datei sammelt alle Änderungen seit v5.11.0 für die GitHub-Release-Beschreibung (geplant: v5.12.0).
 > Bitte ergänzen, sobald neue Features / Fixes fertig sind.
-> Inhalt von v5.10.0: siehe CHANGELOG.md bzw. git-Historie dieser Datei.
+> Inhalt von v5.11.0: siehe CHANGELOG.md bzw. git-Historie dieser Datei.
 
 ---
 
@@ -14,35 +14,15 @@
 
 ## Verbesserungen
 
-- **Charts vergleichen: Favoriten** – Neben „➕ Weitere Aktie…“ gibt es ein Favoriten-Dropdown. Eine Aktie aus den Favoriten wird damit direkt in den Vergleich aufgenommen, ohne Namenssuche. Ist sie schon in der Liste, wird sie nur angehakt.
-
-- **Konto-Buchungen: Bearbeiten nur wo möglich** – Im Buchungsfenster eines Kontos ist „Bearbeiten“ nur noch aktiv, wenn die markierte Buchung bearbeitet werden kann (automatisch erkannte Dividenden). Enthält die Liste gar keine solche Buchung (z. B. nur Bank-CSV und Käufe/Verkäufe), wird der Button ausgeblendet. „Löschen“ ist bei Käufen und Verkäufen aus dem Portfolio deaktiviert. Ein Tooltip erklärt jeweils, warum.
-
-- **Englisch: „Komplex“ heisst jetzt „Advanced“** – Button im Stresstest, Fenstertitel („Advanced Analysis“) und Hilfe zeigten in der englischen Oberfläche das deutsche Wort. Deutsch unverändert.
-
-- **Übersicht auf Full HD: „Entsperren“ in der Mitte** – Portfolio-Name und „🔒 Entsperren“ stehen jetzt in der Währungszeile in der Fenstermitte statt links in der zweiten Button-Zeile. Der Link wird nicht mehr abgeschnitten, und die Buttons haben mehr Platz. QHD und 4K unverändert.
-
-- **Flatpak: aktualisierte Qt-Basis (PyQt 6.11)** – Die Flatpak-Version baut jetzt auf KDE-Plattform und PyQt BaseApp 6.11 auf (bisher 6.10, von Flathub nicht mehr unterstützt). Damit kommen aktuelle Sicherheits- und Fehlerkorrekturen von Qt (6.11.3). Für Benutzer sonst unverändert. Windows- und macOS-Version nicht betroffen.
+- **Flatpak-Update: Button „Jetzt neu starten“** – Nach der Installation zeigt das Update-Fenster die Buttons „Jetzt neu starten“ und „Später neu starten“. Der Neustart speichert die Einstellungen und öffnet die neue Version.
 
 ---
 
 ## Bug-Fixes
 
-- **Gesperrtes Portfolio: Warnung vor Datenverlust beim Öffnen** – Wurde nach einem Neustart im gesperrten Zustand etwas geändert und danach dasselbe Portfolio mit Passwort geöffnet („Ersetzen“), wurde der ältere gespeicherte Stand geladen, und die Änderungen gingen ohne Warnung verloren. Die Abfrage beim Öffnen weist jetzt auf ungespeicherte Änderungen hin. Beim eigenen Portfolio bietet sie zusätzlich „🔓 Aktuellen Stand behalten und entsperren“ an (wie der Link „Entsperren“, vorherige Version bleibt als Sicherung).
+- **Flatpak-Update: Hinweis auf den Neustart fehlte** – Nach dem Update kam die Meldung „Bitte starte die App neu“ teilweise nicht. Die App prüft jetzt zusätzlich selbst, ob die neue Version installiert ist, und zeigt den Hinweis direkt im Update-Fenster.
 
-- **Portfolio-Datei: Branchen-Cache nicht mehr doppelt gespeichert** – Im Feld für den Kurs-Cache wurde seit v5.0 versehentlich nochmals der Branchen-Cache gespeichert. Das Feld wurde nie gelesen. Es bleibt jetzt leer, die Datei wird etwas kleiner. Ältere Portfolio-Dateien lassen sich unverändert öffnen.
-
-- **Favoriten: Börsenplatz wird ergänzt** – Wurde im Favoriten-Dialog ein Symbol ohne Börsenplatz eingegeben (z. B. 285A statt 285A.T für Kioxia), wurde es unverändert übernommen, und Yahoo lieferte dafür keine Kurse. Das Symbol wird jetzt wie bei der Kauf-Erfassung automatisch ergänzt (285A → 285A.T, SREN → SREN.SW), und die App zeigt an, was ergänzt wurde.
-
-- **Währungsumrechnung für alle Währungen** – Aktien in Währungen, die nicht fest hinterlegt waren (z. B. Dänische Kronen bei ISS.CO, aber auch NOK, PLN, HKD u. a.), wurden in der Übersicht und in einigen Auswertungen 1:1 als US-Dollar gerechnet. Kurswert und Einstandswert waren dadurch stark überhöht. Die Umrechnung funktioniert jetzt für jede Währung, die Yahoo liefert, auch für Pence (GBp), südafrikanische Cents (ZAc) und israelische Agorot (ILA).
-
-- **Dividenden-Rendite je Aktie bei Fremdwährungen** – Im Fenster „Dividenden Details“ wurden die Dividenden in der Kurswährung (z. B. Pence bei RR.L, Dänische Kronen bei ISS.CO, Euro, Franken) 1:1 als US-Dollar gezählt. Bei Londoner Aktien war die Rendite dadurch rund 100-fach zu hoch (RR.L zeigte 61 % statt unter 1 %), bei anderen Währungen je nach Kurs zu hoch oder zu tief. Die Dividenden werden jetzt mit demselben Kurs umgerechnet wie Einstand und Kurswert.
-
-- **Portfolio-Bewertung in der gewählten Währung** – Die regelbasierte Portfolio-Bewertung zeigte „investiert“ und „aktuell“ immer in US-Dollar. Die Beträge erscheinen jetzt in der Währung, die in der Übersicht gewählt ist (USD, CHF, EUR oder GBP). Gesamtrendite und „Positionen im Plus/Minus“ werden gleich gerechnet wie in der Übersicht (Einstand zum Wechselkurs am Kauftag).
-
-- **Export der Übersicht: falsche Beträge** – Beim Exportieren der Übersicht wurden Kaufwert, aktueller Wert und G/V aus den CHF-Einstandswerten mit dem Dollar-Umrechnungskurs berechnet. Bei der Anzeige in CHF waren die Beträge dadurch rund 20 % zu tief, bei USD standen Franken-Beträge als Dollar in der Datei. Der Export enthält jetzt dieselben Zahlen wie die Übersicht auf dem Bildschirm, auch in der Summenzeile und beim Performance-Beitrag.
-
-- **Börsenfeiertage Hongkong ergänzt** – Für 2026 und 2027 fehlten zehn Feiertage (z. B. Ching Ming, Buddhas Geburtstag, Drachenbootfest, Chung Yeung). Die Börsenzeiten und die Prüfung des Verkaufsdatums behandelten sie als normale Handelstage.
+- **Flatpak-Update: alte Update-Dateien werden gelöscht** – Heruntergeladene Pakete (je rund 170 MB) blieben nach jedem Update im Cache liegen und konnten zusammen mehrere GB belegen. Sie werden jetzt nach der Installation gelöscht, vorhandene alte Pakete beim nächsten Start.
 
 ---
 
@@ -53,20 +33,19 @@
 ---
 
 ## Status
-- v5.10.0 released am 16.11.2026 (Tag `v5.10.0` = Commit 8f7db408)
-- v5.11.0 released am 16.12.2026 (Tag `v5.11.0` = Commit aea7a212)
-- Dark-Mode-Theme (`theme.py`): v5.12.0
+- v5.11.0 released am 16.12.2026 (Tag `v5.11.0` = Commit aea7a212), Update-Test 5.10.0 → 5.11.0 am 16.12. erfolgreich (Windows + Flatpak; beim Flatpak fehlte der Neustart-Hinweis, siehe Bug-Fixes)
+- Nächste Version: v5.12.0 mit Dark-Mode-Theme (`theme.py`)
 
 ## Release-Checkliste (am Release-Tag)
-- [x] Commit aller Änderungen, Tag auf GitHub
-- [x] metainfo.xml (2×, auch in `fp/`): Eintrag 5.11.0 eingefügt
-- [x] Datum in beiden metainfo.xml und CHANGELOG: 16.12.2026
-- [x] Screenshot `komplex_EN.png` neu gemacht (Fenstertitel „Advanced Analysis“), in `screenshots/` und `HomePage/screenshots/`
-- [ ] Homepage erst hochladen, wenn das GitHub-Release mit .flatpak und .dmg 5.11.0 online ist
-- [x] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release (erst nachdem der Tag existiert); `runtime-version`/`base-version` stehen bereits auf 6.11
-- [x] Windows-EXE bauen (`build_exe.bat`) + Flatpak bauen; Flatpak kurz durchklicken (inkl. Weltkarte/WebEngine, wegen Qt 6.11)
-- [ ] Update-Pfad testen (5.10.0 → neu), siehe Checkliste „Updates müssen immer funktionieren“
-- [x] GitHub-Release-Text: neue Features zuerst, Verbesserungen, Bug-Fixes zuletzt
+- [ ] Version in `stock_monitor.py` (APP_VERSION), `meson.build`, Homepage (DE/EN), CHANGELOG
+- [ ] metainfo.xml (2×, auch in `fp/`): neuer `<release>`-Eintrag mit Datum
+- [ ] Ordner `Windows/` vollständig füllen, Windows-EXE bauen, ZIP mit `create_release_zip.bat` erstellen (keine Benutzerdateien im ZIP)
+- [ ] Flatpak bauen und kurz durchklicken
+- [ ] Commit, Tag, GitHub-Release zuerst als Entwurf, Prüfsummen vergleichen, dann veröffentlichen
+- [ ] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release
+- [ ] GitHub-Release-Text: neue Features zuerst, Verbesserungen, Bug-Fixes zuletzt
+- [ ] Update-Pfad testen (5.11.0 → neu). Der neue Neustart-Hinweis (Flatpak) greift erst beim Update danach, weil das Update noch der alte Code ausführt
+- [ ] Homepage hochladen, sobald das Release online ist
 
 ## Ideen / Backlog
 

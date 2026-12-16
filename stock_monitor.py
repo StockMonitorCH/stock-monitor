@@ -199,6 +199,26 @@ _log, _LOG_PATH = _setup_logging()
 _log.info(f"Stock Monitor gestartet  |  Python {sys.version.split()[0]}  |  PID {os.getpid()}")
 _LOG_ERROR_SHOWN = False  # Flag: Hinweis auf Logdatei nur einmal pro Session zeigen
 
+def _flatpak_update_dir() -> str:
+    """Ordner für heruntergeladene Flatpak-Updates (im Cache der App)."""
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(
+        os.path.expanduser("~"), ".cache", "io.github.StockMonitorCH.stock-monitor")
+    return os.path.join(base, "stockmonitor-update")
+
+
+def _clean_flatpak_updates(min_age_s: float = 0) -> None:
+    """Löscht alte Update-Pakete (je ca. 170 MB, bis v5.11.0 nie gelöscht).
+    Nur eigene StockMonitor-*.flatpak im Update-Ordner; min_age_s schont einen
+    Download, der gerade in einer zweiten Instanz läuft."""
+    import glob, time
+    for p in glob.glob(os.path.join(glob.escape(_flatpak_update_dir()), "StockMonitor-*.flatpak")):
+        try:
+            if time.time() - os.path.getmtime(p) >= min_age_s:
+                os.remove(p)
+        except OSError:
+            pass
+
+
 # ── Globaler Exception-Handler ─────────────────────────────────────────────
 # PyQt6 (>= 6.x) ruft QMessageLogger::fatal() wenn eine Python-Exception
 # aus einem Slot propagiert – das führt zu SIGABRT.
@@ -28685,6 +28705,8 @@ class StockMonitorApp(QMainWindow):
         self._startup_target = 22.0
         self.loading_dialog.update_progress(10, TR("lbl_loading_dialog"))
         self.favorites = self.load_favorites()
+        if _in_flatpak:
+            _clean_flatpak_updates(min_age_s=3600)
         QTimer.singleShot(80, self._init_step2)
 
     def _init_step2(self):
@@ -31847,7 +31869,17 @@ class StockMonitorApp(QMainWindow):
 
         prog_dlg.show()
 
-        _state = {'done': False}
+        # Flatpak legt /app/.updated an, sobald die laufende App aktualisiert wurde.
+        # Zweiter, unabhängiger Nachweis: die Rückmeldung von flatpak-spawn blieb
+        # beim Update auf v5.11.0 aus, die Meldung „neu starten“ erschien nie.
+        # Vorhandene Markierung (frühere Aktualisierung ohne Neustart) zählt nicht.
+        _UPDATED = "/app/.updated"
+        _marker_old = os.path.exists(_UPDATED)
+
+        def _is_updated():
+            return not _marker_old and os.path.exists(_UPDATED)
+
+        _state = {'done': False, 'seen': 0}
         _elapsed_timer = QTimer(prog_dlg)
 
         def _on_progress(v, t):
@@ -31878,28 +31910,90 @@ class StockMonitorApp(QMainWindow):
                     return
                 s = int(__import__('time').monotonic() - _t0[0])
                 elapsed_lbl.setText(f"Läuft seit {s} s…")
+                # Sicherheitsnetz im GUI-Thread, falls der Worker sich nicht meldet
+                if _is_updated():
+                    _state['seen'] += 1
+                    if _state['seen'] >= 8:
+                        _log.warning("Flatpak-Update: keine Rückmeldung, .updated vorhanden")
+                        _on_finished(True, "")
             _elapsed_timer.timeout.connect(_tick)
             _elapsed_timer.start(1000)
 
         sigs.start_install.connect(_on_start_install, Qt.ConnectionType.QueuedConnection)
 
+        def _restart():
+            """Neue Version über den Host starten, danach diese Instanz beenden."""
+            restart_btn.setEnabled(False)
+            later_btn.setEnabled(False)
+            try:
+                app_id = os.environ.get("FLATPAK_ID") or "io.github.StockMonitorCH.stock-monitor"
+                # Läuft auf dem Host weiter, wenn die Sandbox endet; die Pause gibt
+                # dieser Instanz Zeit, die Konfiguration zu speichern
+                p = subprocess.Popen(
+                    ['flatpak-spawn', '--host', 'sh', '-c',
+                     'sleep 3; exec flatpak run --user "$0"', app_id],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, start_new_session=True)
+            except Exception:
+                _log.exception("Neustart nach Flatpak-Update fehlgeschlagen")
+                _restart_failed()
+                return
+
+            def _check():
+                if p.poll() not in (None, 0):
+                    _log.warning("Neustart nach Flatpak-Update: Code %s", p.returncode)
+                    _restart_failed()
+                else:
+                    self.close()   # speichert die Konfiguration und beendet die App
+            QTimer.singleShot(700, _check)
+
+        def _restart_failed():
+            # Text „Bitte starte die App neu“ bleibt stehen → von Hand neu starten
+            restart_btn.setVisible(False)
+            later_btn.setEnabled(True)
+            later_btn.setText(TR("btn_close_plain"))
+
+        restart_row = QHBoxLayout()
+        restart_btn = QPushButton(TR("btn_restart_now"))
+        later_btn   = QPushButton(TR("btn_restart_later"))
+        restart_btn.setVisible(False)
+        later_btn.setVisible(False)
+        restart_btn.clicked.connect(_restart)
+        later_btn.clicked.connect(lambda: prog_dlg.accept())
+        restart_row.addWidget(restart_btn)
+        restart_row.addWidget(later_btn)
+        lay.addLayout(restart_row)
+
         def _on_finished(ok, err):
+            if _state['done']:
+                return
             _state['done'] = True
             _elapsed_timer.stop()
+            _log.info("Flatpak-Update auf v%s: %s", version, "OK" if ok else f"Fehler: {err}")
+            if ok:
+                # Im selben Fenster melden (auch nach „Im Hintergrund fortsetzen“):
+                # ein neues Fenster kann hinter anderen verborgen bleiben
+                title_lbl.setText(TR("lbl_flatpak_install_done", version=version))
+                for _w in (prog, status_lbl, elapsed_lbl, close_btn):
+                    _w.setVisible(False)
+                restart_btn.setVisible(True)
+                later_btn.setVisible(True)
+                restart_btn.setDefault(True)
+                prog_dlg.adjustSize()
+                prog_dlg.show()
+                prog_dlg.raise_()
+                prog_dlg.activateWindow()
+                return
             prog.setRange(0, 100)
             prog.setValue(100)
             prog_dlg.close()
             mb = QMessageBox(self)
             mb.setWindowTitle(TR("title_flatpak_install"))
-            if ok:
-                mb.setText(TR("lbl_flatpak_install_done", version=version))
-                mb.setIcon(QMessageBox.Icon.Information)
-            else:
-                text = TR("lbl_flatpak_install_error")
-                if err:
-                    text += f"\n\n{err}"
-                mb.setText(text)
-                mb.setIcon(QMessageBox.Icon.Warning)
+            text = TR("lbl_flatpak_install_error")
+            if err:
+                text += f"\n\n{err}"
+            mb.setText(text)
+            mb.setIcon(QMessageBox.Icon.Warning)
             mb.exec()
 
         sigs.finished.connect(_on_finished, Qt.ConnectionType.QueuedConnection)
@@ -31907,12 +32001,9 @@ class StockMonitorApp(QMainWindow):
         def _run():
             try:
                 import time as _time
-                xdg_cache = os.environ.get(
-                    "XDG_CACHE_HOME",
-                    os.path.join(os.path.expanduser("~"), ".cache",
-                                 "io.github.StockMonitorCH.stock-monitor"))
-                tmpdir = os.path.join(xdg_cache, "stockmonitor-update")
+                tmpdir = _flatpak_update_dir()
                 os.makedirs(tmpdir, exist_ok=True)
+                _clean_flatpak_updates()
                 fpath = os.path.join(tmpdir, f"StockMonitor-{version}.flatpak")
                 sigs.progress.emit(-1, "Verbindung wird hergestellt…")
 
@@ -32020,14 +32111,25 @@ class StockMonitorApp(QMainWindow):
                 drain_t = threading.Thread(target=_drain, daemon=True)
                 drain_t.start()
 
+                _seen = None
                 while install_proc.poll() is None:
+                    if _seen is None and _is_updated():
+                        _seen = _time.monotonic()
+                    if _seen is not None and _time.monotonic() - _seen > 3:
+                        break   # installiert, flatpak-spawn meldet sich aber nicht zurück
                     _time.sleep(0.5)
 
-                drain_t.join(timeout=5)
+                ok = install_proc.returncode == 0 or (
+                    install_proc.returncode is None and _is_updated())
+                drain_t.join(timeout=0.5 if ok else 5)
                 stderr = "".join(stderr_lines).strip()
 
-                if install_proc.returncode == 0:
+                if ok:
                     sigs.finished.emit(True, "")
+                    try:
+                        os.remove(fpath)   # Paket (ca. 170 MB) wird nicht mehr gebraucht
+                    except OSError:
+                        pass
                 else:
                     sigs.finished.emit(False, stderr)
 
