@@ -32,23 +32,23 @@
 
 ## Status
 - v5.11.1 released am 18.12.2026 (Tag `v5.11.1` = Commit ad8d36ad), Update-Test 5.11.0 → 5.11.1 erfolgreich
-- Nächste Version: v5.11.2 (Flacker-Fix Übersicht bei 4K mit Skalierung)
+- v5.11.2 released am 18.12.2026 (Tag `v5.11.2` = Commit 557b1bee), Update-Test 5.11.1 → 5.11.2 erfolgreich, Homepage hochgeladen
 - Danach: v5.12.0 mit Dark-Mode-Theme (`theme.py`)
 
 ## Release-Checkliste (am Release-Tag)
 - [x] Version 5.11.2 in `stock_monitor.py` (APP_VERSION) und `meson.build`
-- [ ] Version in Homepage (DE/EN)
+- [x] Version in Homepage (DE/EN)
 - [x] CHANGELOG
 - [x] metainfo.xml (2×, auch in `fp/`): neuer `<release>`-Eintrag mit Datum
 - [x] Ordner `Windows/` vollständig füllen
-- [ ] Windows-EXE bauen, ZIP mit `create_release_zip.bat` erstellen (keine Benutzerdateien im ZIP)
-- [ ] DMG auf dem MacBook bauen (aus dem Ordner `Windows/`)
-- [ ] Flatpak bauen und kurz durchklicken
-- [ ] Commit, Tag, GitHub-Release zuerst als Entwurf, Prüfsummen vergleichen, dann veröffentlichen
-- [ ] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release
-- [ ] GitHub-Release-Text: neue Features zuerst, Verbesserungen, Bug-Fixes zuletzt
-- [ ] Update-Pfad testen (5.11.1 → 5.11.2)
-- [ ] Homepage hochladen, sobald das Release online ist
+- [x] Windows-EXE bauen, ZIP mit `create_release_zip.bat` erstellen (keine Benutzerdateien im ZIP)
+- [x] DMG auf dem MacBook bauen (aus dem Ordner `Windows/`)
+- [x] Flatpak bauen und kurz durchklicken
+- [x] Commit, Tag, GitHub-Release zuerst als Entwurf, Prüfsummen vergleichen, dann veröffentlichen
+- [x] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release
+- [x] GitHub-Release-Text: neue Features zuerst, Verbesserungen, Bug-Fixes zuletzt
+- [x] Update-Pfad testen (5.11.1 → 5.11.2)
+- [x] Homepage hochladen, sobald das Release online ist
 
 ## Ideen / Backlog
 
