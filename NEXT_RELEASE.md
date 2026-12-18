@@ -1,6 +1,6 @@
 # Nächstes Release – Änderungsprotokoll
 
-> Diese Datei sammelt alle Änderungen seit v5.11.0 für die GitHub-Release-Beschreibung (geplant: v5.12.0).
+> Diese Datei sammelt alle Änderungen seit v5.11.0 für die GitHub-Release-Beschreibung (geplant: v5.11.1).
 > Bitte ergänzen, sobald neue Features / Fixes fertig sind.
 > Inhalt von v5.11.0: siehe CHANGELOG.md bzw. git-Historie dieser Datei.
 
@@ -14,6 +14,8 @@
 
 ## Verbesserungen
 
+- **Aktualisierte Kursdatenquelle (yfinance 1.9.0)** – Die App nutzt die neueste Version der Bibliothek für die Yahoo-Kursdaten. Die bisherige Schnellabfrage für Kurse und Währungen (`fast_info`), die yfinance bald entfernt, ist durch eine eigene, ebenso schnelle Abfrage ersetzt. Wo bisher nur das Kürzel stand (z.B. Monte-Carlo-Szenarien), erscheint jetzt der Firmenname.
+
 - **Flatpak-Update: Button „Jetzt neu starten“** – Nach der Installation zeigt das Update-Fenster die Buttons „Jetzt neu starten“ und „Später neu starten“. Der Neustart speichert die Einstellungen und öffnet die neue Version.
 
 ---
@@ -21,6 +23,8 @@
 ## Bug-Fixes
 
 - **Flatpak-Update: Hinweis auf den Neustart fehlte** – Nach dem Update kam die Meldung „Bitte starte die App neu“ teilweise nicht. Die App prüft jetzt zusätzlich selbst, ob die neue Version installiert ist, und zeigt den Hinweis direkt im Update-Fenster.
+
+- **macOS: „Stock Monitor ist beschädigt“ nach dem ersten Start** – Die Mac-Version (DMG) schrieb ihre Logdatei in das eigene Programmpaket. Damit stimmte die Signatur nicht mehr, und macOS konnte die App beim nächsten Öffnen als beschädigt melden. Das Log liegt jetzt unter `~/Library/Logs/Stock Monitor/`. Die App-Store-Version war nicht betroffen.
 
 - **Flatpak-Update: alte Update-Dateien werden gelöscht** – Heruntergeladene Pakete (je rund 170 MB) blieben nach jedem Update im Cache liegen und konnten zusammen mehrere GB belegen. Sie werden jetzt nach der Installation gelöscht, vorhandene alte Pakete beim nächsten Start.
 
@@ -34,17 +38,19 @@
 
 ## Status
 - v5.11.0 released am 16.12.2026 (Tag `v5.11.0` = Commit aea7a212), Update-Test 5.10.0 → 5.11.0 am 16.12. erfolgreich (Windows + Flatpak; beim Flatpak fehlte der Neustart-Hinweis, siehe Bug-Fixes)
-- Nächste Version: v5.12.0 mit Dark-Mode-Theme (`theme.py`)
+- Nächste Version: v5.11.1 (yfinance 1.9.0, `fast_info` ersetzt durch `yf_quick.py`, Flatpak-Neustart-Fix)
+- Danach: v5.12.0 mit Dark-Mode-Theme (`theme.py`)
 
 ## Release-Checkliste (am Release-Tag)
-- [ ] Version in `stock_monitor.py` (APP_VERSION), `meson.build`, Homepage (DE/EN), CHANGELOG
+- [x] Version 5.11.1 in `stock_monitor.py` (APP_VERSION) und `meson.build`
+- [ ] Version in Homepage (DE/EN), CHANGELOG
 - [ ] metainfo.xml (2×, auch in `fp/`): neuer `<release>`-Eintrag mit Datum
 - [ ] Ordner `Windows/` vollständig füllen, Windows-EXE bauen, ZIP mit `create_release_zip.bat` erstellen (keine Benutzerdateien im ZIP)
-- [ ] Flatpak bauen und kurz durchklicken
+- [ ] Flatpak bauen und kurz durchklicken (neue Datei `yf_quick.py` muss im Paket sein; yfinance 1.9.0 aus `fp/sources/`)
 - [ ] Commit, Tag, GitHub-Release zuerst als Entwurf, Prüfsummen vergleichen, dann veröffentlichen
 - [ ] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release
 - [ ] GitHub-Release-Text: neue Features zuerst, Verbesserungen, Bug-Fixes zuletzt
-- [ ] Update-Pfad testen (5.11.0 → neu). Der neue Neustart-Hinweis (Flatpak) greift erst beim Update danach, weil das Update noch der alte Code ausführt
+- [ ] Update-Pfad testen (5.11.0 → 5.11.1). Der neue Neustart-Hinweis (Flatpak) greift erst beim Update danach, weil das Update noch der alte Code ausführt
 - [ ] Homepage hochladen, sobald das Release online ist
 
 ## Ideen / Backlog

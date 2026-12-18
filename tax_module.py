@@ -24,6 +24,7 @@ Version: 2026-01  (jährlich aktualisierbar; UK-Steuerjahr: 6. April – 5. Apri
 import os
 import sys as _sys_tax
 from tax_translations import TRT, get_tax_language
+from yf_quick import quick_info
 
 # Windows-nativer Explorer-Dialog kann beim Zurücknavigieren abstürzen → eigenes Qt-Dialog nutzen
 _WIN_DLG_OPTS_AVAILABLE = (_sys_tax.platform == 'win32')
@@ -280,7 +281,7 @@ def fx_now(src, dst):
         else:
             def _get():
                 import yfinance as yf
-                r = float(yf.Ticker(f"{src}{dst}=X").fast_info.last_price)
+                r = float(quick_info(yf.Ticker(f"{src}{dst}=X")).last_price)
                 return r if r > 0 else None
             _FX_NOW[key] = _run_timeout(_get, 10)
             if _FX_NOW[key]:
@@ -370,7 +371,7 @@ def _fetch_real_dividends(ticker_sym, year, positions_for_sym=None, target_curre
             # Unterwährung: London (GBp/GBX), Johannesburg (ZAc), Tel Aviv (ILA)
             # liefern Dividenden in Pence/Cents → in Hauptwährung umrechnen
             try:
-                _cur = getattr(t.fast_info, "currency", "") or ""
+                _cur = getattr(quick_info(t), "currency", "") or ""
                 _TICKER_CUR[ticker_sym.upper()] = _cur
                 if _cur in _SUB_CURRENCY_FACTOR:
                     _factor[0] = _SUB_CURRENCY_FACTOR[_cur]

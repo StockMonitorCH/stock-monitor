@@ -10,6 +10,8 @@ import sys
 from datetime import datetime
 from typing import Optional
 
+from yf_quick import quick_info
+
 from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QFontDatabase, QPalette
 from PyQt6.QtWidgets import (
@@ -372,7 +374,7 @@ class _SymSearchWorker(QThread):
             ticker = yf.Ticker(self._sym)
             hist = ticker.history(period='5d')
             if not hist.empty:
-                fi = ticker.fast_info
+                fi = quick_info(ticker)
                 name = (getattr(fi, 'long_name', None) or
                         getattr(fi, 'shortName', None) or
                         self._sym)

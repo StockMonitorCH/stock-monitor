@@ -1,5 +1,5 @@
 project('stock-monitor',
-  version: '5.11.0',
+  version: '5.11.1',
   meson_version: '>= 0.59.0',
 )
 
@@ -28,6 +28,7 @@ py_sources = [
   'dividend_account_translations.py',
   'realized_gains.py',
   'realized_gains_translations.py',
+  'yf_quick.py',
 ]
 
 install_data(py_sources,

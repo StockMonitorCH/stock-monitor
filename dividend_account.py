@@ -32,6 +32,8 @@ import sys
 import uuid
 from datetime import date, datetime, timedelta
 
+from yf_quick import quick_info
+
 from PyQt6.QtCore import Qt, QObject, QThread, QDate, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QFontDatabase
 from PyQt6.QtWidgets import (
@@ -592,7 +594,7 @@ class _SyncWorker(QThread):
                         raw_cur = self._known_cur.get(sym)
                         if not raw_cur:
                             try:
-                                raw_cur = getattr(tk.fast_info, "currency", None)
+                                raw_cur = getattr(quick_info(tk), "currency", None)
                             except Exception:
                                 raw_cur = None
                         meta["currency"], meta["factor"] = normalize_currency(raw_cur or "USD")
@@ -642,7 +644,7 @@ class _SyncWorker(QThread):
                 pair = f"{cur}{self._base}=X"
                 r = 0.0
                 try:
-                    r = float(yf.Ticker(pair).fast_info.last_price)
+                    r = float(quick_info(yf.Ticker(pair)).last_price)
                 except Exception:
                     try:
                         h = yf.Ticker(pair).history(period="5d", interval="1d")

@@ -60,6 +60,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="5.11.1" date="2026-12-18">
+      <description>
+        <p>Improved: latest version of the Yahoo price data library (yfinance 1.9.0); the quick price and currency lookup no longer uses a function that yfinance is removing, and company names are shown where only the symbol appeared before; Flatpak update: "Restart now" button in the update window. Fixes: Flatpak update: the restart notice sometimes did not appear; downloaded update packages (about 170 MB each) are now deleted.</p>
+        <p xml:lang="de">Verbessert: neueste Version der Bibliothek für die Yahoo-Kursdaten (yfinance 1.9.0); die schnelle Abfrage von Kurs und Währung nutzt keine Funktion mehr, die yfinance entfernt, und wo bisher nur das Kürzel stand, erscheint der Firmenname; Flatpak-Update: Button „Jetzt neu starten“ im Update-Fenster. Fixes: Flatpak-Update: der Hinweis auf den Neustart fehlte teilweise; heruntergeladene Update-Pakete (je rund 170 MB) werden jetzt gelöscht.</p>
+      </description>
+    </release>
     <release version="5.11.0" date="2026-12-16">
       <description>
         <p>New: favorites drop-down in the chart comparison. Improved: account entries can only be edited or deleted where possible, "Komplex" is now called "Advanced" in English, Flatpak based on Qt/PyQt 6.11. Fixes: currency conversion for all currencies (DKK, NOK, PLN, HKD, pence and others), dividend yield per share for foreign currencies, portfolio assessment in the selected currency, wrong amounts in the overview export, warning before unsaved changes of a locked portfolio are replaced, exchange is added to favorite symbols.</p>

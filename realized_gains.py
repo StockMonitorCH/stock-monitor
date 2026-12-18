@@ -31,6 +31,8 @@ import logging as _logging
 import sys
 from datetime import date, datetime, timedelta
 
+from yf_quick import quick_info
+
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QFontDatabase
 from PyQt6.QtWidgets import (
@@ -375,7 +377,7 @@ def fetch_data(cur_syms, price_jobs, fx_jobs, base, progress=None, interrupted=N
                 return None
             progress(T("status_cur", sym=sym))
             try:
-                c = getattr(yf.Ticker(sym).fast_info, "currency", None)
+                c = getattr(quick_info(yf.Ticker(sym)), "currency", None)
                 if c:
                     res["cur"][sym] = c
             except Exception:

@@ -40,6 +40,7 @@ os.environ.setdefault("CURL_CA_BUNDLE", certifi.where())
 os.environ.setdefault("REQUESTS_CA_BUNDLE", certifi.where())
 
 import yfinance as yf
+from yf_quick import quick_info   # Ersatz für das veraltete Ticker.fast_info
 import pandas as pd
 from datetime import datetime, timedelta
 
@@ -51,7 +52,7 @@ def _set_demo_cutoff(active: bool) -> None:
     _DEMO_CUTOFF = "2026-03-31" if active else None
 
 # ── App-Versionierung ─────────────────────────────────────────────────────────
-APP_VERSION  = "5.11.0"                            # beim Release anpassen
+APP_VERSION  = "5.11.1"                            # beim Release anpassen
 GITHUB_REPO  = "StockMonitorCH/stock-monitor"     # GitHub-Repository
 
 # ── Portable-Modus ────────────────────────────────────────────────────────────
@@ -166,8 +167,12 @@ def _setup_logging():
     # Logdatei immer neben der App-Datei – auf beiden Plattformen konsistent:
     # Windows (EXE): neben der stock_monitor.exe (portabel, egal wo der Ordner liegt)
     # Linux:         neben stock_monitor.py
+    # macOS:         ~/Library/Logs/Stock Monitor (eine Logdatei im .app-Paket
+    #                bricht die Signatur → „Stock Monitor ist beschädigt“)
     if sys.platform == "win32":
         _log_dir = os.path.dirname(sys.executable)
+    elif sys.platform == "darwin":
+        _log_dir = os.path.join(os.path.expanduser("~"), "Library", "Logs", "Stock Monitor")
     else:
         _candidate = os.path.dirname(os.path.abspath(__file__))
         if os.access(_candidate, os.W_OK):
@@ -1051,7 +1056,7 @@ def _fx_live_rate(cur, target='USD'):
     # 1) direktes Paar BASETGT=X, 2) inverses Paar TGTBASE=X
     for pair, inv in ((f'{base}{tgt}=X', False), (f'{tgt}{base}=X', True)):
         try:
-            r = float(yf.Ticker(pair).fast_info.last_price)
+            r = float(quick_info(yf.Ticker(pair)).last_price)
             if r and r > 0 and r == r:
                 rate = 1.0 / r if inv else r
                 break
@@ -1176,7 +1181,7 @@ class PortfolioWorker(QThread):
             for ticker_sym in (primary, fallback):
                 try:
                     t = yf.Ticker(ticker_sym)
-                    fi = t.fast_info
+                    fi = quick_info(t)
                     # Forex-Tickers (=X) liefern last_price, Futures (=F) auch
                     for attr in ('last_price', 'lastPrice', 'regularMarketPrice'):
                         v = getattr(fi, attr, None)
@@ -1206,7 +1211,7 @@ class PortfolioWorker(QThread):
                 }
 
         # ── Batch-Download: alle Kurse in EINEM Request ──────────────
-        # Deutlich schneller als einzelne fast_info-Calls pro Symbol
+        # Deutlich schneller als einzelne Kurs-Abfragen pro Symbol
         price_map = {}
         if real_syms:
             try:
@@ -1231,15 +1236,15 @@ class PortfolioWorker(QThread):
             except Exception:
                 pass  # Fallback: einzelne Calls unten
 
-        # ── Währung pro Symbol (fast_info, nur wenn Batch fehlschlug) ─
+        # ── Währung pro Symbol (quick_info, nur wenn Batch fehlschlug) ─
         cur_cache = {}
         for sym in real_syms:
             if self.isInterruptionRequested():
                 return
             try:
-                fi = yf.Ticker(sym).fast_info
+                fi = quick_info(yf.Ticker(sym))
                 cur_cache[sym] = getattr(fi, 'currency', 'USD') or 'USD'
-                # Wenn Batch keinen Preis lieferte: Fallback auf fast_info
+                # Wenn Batch keinen Preis lieferte: Fallback auf quick_info
                 if sym not in price_map:
                     price_map[sym] = float(fi.last_price)
             except Exception:
@@ -7042,7 +7047,7 @@ class StockChartWidget(QFrame):
                         done = pyqtSignal(float)
                         def run(self):
                             try:
-                                r = float(yf.Ticker(f"{_cur}USD=X").fast_info.last_price)
+                                r = float(quick_info(yf.Ticker(f"{_cur}USD=X")).last_price)
                                 self.done.emit(_close_val * r)
                             except Exception:
                                 self.done.emit(_close_val)
@@ -9523,7 +9528,7 @@ class PortfolioDialog(QMainWindow):
                     for ticker_sym in (primary, fallback):
                         try:
                             t = yf.Ticker(ticker_sym)
-                            fi = t.fast_info
+                            fi = quick_info(t)
                             for attr in ('last_price', 'lastPrice', 'regularMarketPrice'):
                                 v = getattr(fi, attr, None)
                                 if v and float(v) > 0:
@@ -9556,7 +9561,7 @@ class PortfolioDialog(QMainWindow):
                     try:
                         import signal as _signal
                         t = yf.Ticker(sym)
-                        fi = t.fast_info
+                        fi = quick_info(t)
                         cur  = getattr(fi, 'currency', 'USD') or 'USD'
                         try:
                             price = float(fi.last_price)
@@ -9566,7 +9571,7 @@ class PortfolioDialog(QMainWindow):
                             prev_close = float(fi.previous_close)
                         except Exception:
                             prev_close = None
-                        # 52W aus History berechnen (zuverlaessiger als fast_info.year_high)
+                        # 52W aus History berechnen (zuverlaessiger als quick_info.year_high)
                         w52h = None
                         w52l = None
                         try:
@@ -12509,7 +12514,7 @@ class PortfolioDialog(QMainWindow):
         def get_instrument_currency(sym):
             """Bestimmt die Handelswährung eines Symbols von Yahoo."""
             try:
-                return getattr(yf.Ticker(sym).fast_info, 'currency', 'USD') or 'USD'
+                return getattr(quick_info(yf.Ticker(sym)), 'currency', 'USD') or 'USD'
             except Exception:
                 return 'USD' 
 
@@ -15538,7 +15543,7 @@ class PortfolioDialog(QMainWindow):
             if c == 'GBP' and self._ov_fx.get('GBP', 1.0) == 1.0:
                 try:
                     import yfinance as yf
-                    r = float(yf.Ticker('GBPUSD=X').fast_info.last_price)
+                    r = float(quick_info(yf.Ticker('GBPUSD=X')).last_price)
                     if r > 0:
                         self._ov_fx['GBP'] = 1.0 / r
                 except Exception:
@@ -15599,7 +15604,7 @@ class PortfolioDialog(QMainWindow):
                         for ticker_sym in (primary, fallback):
                             try:
                                 t = yf.Ticker(ticker_sym)
-                                fi = t.fast_info
+                                fi = quick_info(t)
                                 for attr in ('last_price', 'lastPrice', 'regularMarketPrice'):
                                     v = getattr(fi, attr, None)
                                     if v is None and hasattr(fi, 'get'):
@@ -15630,7 +15635,7 @@ class PortfolioDialog(QMainWindow):
                                             'cost_chf': 0, 'value_chf': 0}
                         continue
                     try:
-                        info  = yf.Ticker(sym).fast_info
+                        info  = quick_info(yf.Ticker(sym))
                         price = float(info.last_price)
                         cur   = getattr(info, 'currency', 'USD') or 'USD'
                         fx_to_usd  = self._fx(cur, fx_cache)       # instrument → USD
@@ -15654,7 +15659,7 @@ class PortfolioDialog(QMainWindow):
                         # USD-Einstand für Tabellenspalte "Kauf∅"
                         cost_usd = sum(p['buy_price']*p['quantity'] for p in positions) * fx_to_usd
 
-                        # 52W aus History berechnen (zuverlässiger als fast_info Attribute)
+                        # 52W aus History berechnen (zuverlässiger als quick_info-Werte)
                         w52h = None; w52l = None
                         try:
                             import math as _math
@@ -20143,7 +20148,7 @@ class PortfolioDialog(QMainWindow):
                     return 1.0
                 try:
                     import yfinance as _yf
-                    rate = _yf.Ticker(ticker).fast_info.get("lastPrice", None)
+                    rate = quick_info(_yf.Ticker(ticker)).get("lastPrice", None)
                     if rate and rate > 0:
                         return rate
                 except Exception:
@@ -20300,7 +20305,7 @@ class PortfolioDialog(QMainWindow):
                             sym_cur = {}
                             for sym in all_syms:
                                 try:
-                                    sym_cur[sym] = getattr(_yf_w.Ticker(sym).fast_info,
+                                    sym_cur[sym] = getattr(quick_info(_yf_w.Ticker(sym)),
                                                            "currency","USD") or "USD"
                                 except Exception:
                                     sym_cur[sym] = "USD"
@@ -27119,7 +27124,7 @@ class PortfolioDialog(QMainWindow):
                         step += 1; self.progress.emit(step, total, sym)
                         if '=' in sym: continue
                         try:
-                            fi = yf.Ticker(sym).fast_info
+                            fi = quick_info(yf.Ticker(sym))
                             price = float(fi.last_price)
                             cur = getattr(fi,'currency','USD') or 'USD'
                             fx = _get_fx(cur); price_usd = price * fx
@@ -27172,7 +27177,7 @@ class PortfolioDialog(QMainWindow):
         result = []
         for symbol, positions in self.portfolio_data.items():
             try:
-                current_price = float(yf.Ticker(symbol).fast_info.last_price)
+                current_price = float(quick_info(yf.Ticker(symbol)).last_price)
             except:
                 continue
             for pos in positions:
@@ -28423,7 +28428,7 @@ class BatchDataFetchWorker(QThread):
                 # Fallback wenn zu wenig Daten
                 if len(data) < 5 and self.period not in ('1d', '5d') and not self.demo_cutoff:
                     data = self._fallback(ticker)
-                cur = getattr(ticker.fast_info, 'currency', None) or 'USD'
+                cur = getattr(quick_info(ticker), 'currency', None) or 'USD'
                 return sym, data, cur
             except Exception:
                 return sym, pd.DataFrame(), 'USD'
@@ -28499,7 +28504,7 @@ class DataFetchWorker(QThread):
                 primary, fallback = _COMMODITY_YAHOO.get(self.symbol.upper(), ('XAUUSD=X', 'GC=F'))
                 for candidate in (primary, fallback):
                     try:
-                        test = yf.Ticker(candidate).fast_info
+                        test = quick_info(yf.Ticker(candidate))
                         if float(test.last_price) > 0:
                             fetch_symbol = candidate
                             break
@@ -28559,8 +28564,8 @@ class DataFetchWorker(QThread):
             beta_value = None
             company_name = ""
             try:
-                # fast_info ist deutlich schneller und zuverlässiger als ticker.info
-                fi = ticker.fast_info
+                # quick_info ist deutlich schneller und zuverlässiger als ticker.info
+                fi = quick_info(ticker)
                 currency = getattr(fi, 'currency', None) or 'USD'
                 # Firmenname + Zielkurs + Beta aus info (mit kurzem Timeout-Schutz)
                 try:
@@ -34821,7 +34826,7 @@ class StockMonitorApp(QMainWindow):
                         # Währung und Firmenname holen
                         try:
                             t = yf.Ticker(resolved_sym)
-                            fi = t.fast_info
+                            fi = quick_info(t)
                             cname = (fi.get('longName', None)
                                      or t.info.get('shortName', None)
                                      or t.info.get('longName', None)
@@ -35303,7 +35308,7 @@ class StockMonitorApp(QMainWindow):
             primary, fallback = precious_map[display_key]
             for sym in (primary, fallback):
                 try:
-                    p = yf.Ticker(sym).fast_info.last_price
+                    p = quick_info(yf.Ticker(sym)).last_price
                     if p and float(p) > 0:
                         return float(p)
                 except Exception:
@@ -35332,11 +35337,11 @@ class StockMonitorApp(QMainWindow):
                     return r1 / usd_price if r1 else None, e
                 if from_cur in crypto_map and to_cur == 'USD':
                     t = yf.Ticker(crypto_map[from_cur])
-                    p = t.fast_info.get('lastPrice') or t.info.get('regularMarketPrice')
+                    p = quick_info(t).get('lastPrice') or t.info.get('regularMarketPrice')
                     return float(p), None
                 elif from_cur == 'USD' and to_cur in crypto_map:
                     t = yf.Ticker(crypto_map[to_cur])
-                    p = t.fast_info.get('lastPrice') or t.info.get('regularMarketPrice')
+                    p = quick_info(t).get('lastPrice') or t.info.get('regularMarketPrice')
                     return 1.0 / float(p), None
                 elif from_cur in crypto_map:
                     r1, _ = _get_rate(from_cur, 'USD')
@@ -35349,7 +35354,7 @@ class StockMonitorApp(QMainWindow):
                 else:
                     pair = f"{from_cur}{to_cur}=X"
                     t = yf.Ticker(pair)
-                    rate = t.fast_info.get('lastPrice') or t.info.get('regularMarketPrice')
+                    rate = quick_info(t).get('lastPrice') or t.info.get('regularMarketPrice')
                     return float(rate), None
             except Exception as e:
                 return None, str(e)

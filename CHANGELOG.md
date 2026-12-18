@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [5.11.1] – 2026-12-18
+
+### Changed
+
+- **Updated price data source (yfinance 1.9.0)** – the app uses the latest version of the library for Yahoo price data. The previous quick lookup of prices and currencies (`fast_info`), which yfinance is removing, has been replaced by an equally fast lookup of its own. Where only the symbol appeared before (e.g. Monte Carlo scenarios), the company name is now shown.
+- **Flatpak update: "Restart now" button** – after the installation, the update window shows the buttons "Restart now" and "Restart later". The restart saves the settings and opens the new version.
+
+### Fixed
+
+- **Flatpak update: restart notice was missing** – after the update, the message "Please restart the app" sometimes did not appear. The app now also checks itself whether the new version is installed and shows the notice directly in the update window.
+- **macOS: "Stock Monitor is damaged" after the first start** – the Mac version (DMG) wrote its log file into its own application bundle. This broke the signature, and macOS could report the app as damaged the next time it was opened. The log is now stored in `~/Library/Logs/Stock Monitor/`. The App Store version was not affected.
+- **Flatpak update: old update files are deleted** – downloaded packages (about 170 MB each) remained in the cache after every update and could take up several GB together. They are now deleted after the installation, existing old packages at the next start.
+
+---
+
 ## [5.11.0] – 2026-12-16
 
 ### Changed
