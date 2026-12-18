@@ -60,6 +60,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="5.11.2" date="2026-12-18">
+      <description>
+        <p>Fix: portfolio overview on large screens with display scaling (e.g. 32" 4K at 150 %): the buttons flickered continuously.</p>
+        <p xml:lang="de">Fix: Portfolio-Übersicht auf grossen Bildschirmen mit Skalierung (z.B. 32" 4K mit 150 %): die Buttons flackerten ständig.</p>
+      </description>
+    </release>
     <release version="5.11.1" date="2026-12-18">
       <description>
         <p>Improved: latest version of the Yahoo price data library (yfinance 1.9.0); the quick price and currency lookup no longer uses a function that yfinance is removing, and company names are shown where only the symbol appeared before; Flatpak update: "Restart now" button in the update window. Fixes: Flatpak update: the restart notice sometimes did not appear; downloaded update packages (about 170 MB each) are now deleted.</p>

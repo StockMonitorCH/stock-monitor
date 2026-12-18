@@ -1,8 +1,8 @@
 # Nächstes Release – Änderungsprotokoll
 
-> Diese Datei sammelt alle Änderungen seit v5.11.0 für die GitHub-Release-Beschreibung (geplant: v5.11.1).
+> Diese Datei sammelt alle Änderungen seit v5.11.1 für die GitHub-Release-Beschreibung (geplant: v5.11.2).
 > Bitte ergänzen, sobald neue Features / Fixes fertig sind.
-> Inhalt von v5.11.0: siehe CHANGELOG.md bzw. git-Historie dieser Datei.
+> Inhalt von v5.11.1: siehe CHANGELOG.md bzw. git-Historie dieser Datei.
 
 ---
 
@@ -14,21 +14,13 @@
 
 ## Verbesserungen
 
-- **Aktualisierte Kursdatenquelle (yfinance 1.9.0)** – Die App nutzt die neueste Version der Bibliothek für die Yahoo-Kursdaten. Die bisherige Schnellabfrage für Kurse und Währungen (`fast_info`), die yfinance bald entfernt, ist durch eine eigene, ebenso schnelle Abfrage ersetzt. Wo bisher nur das Kürzel stand (z.B. Monte-Carlo-Szenarien), erscheint jetzt der Firmenname.
-
-- **Flatpak-Update: Button „Jetzt neu starten“** – Nach der Installation zeigt das Update-Fenster die Buttons „Jetzt neu starten“ und „Später neu starten“. Der Neustart speichert die Einstellungen und öffnet die neue Version.
+*(noch leer)*
 
 ---
 
 ## Bug-Fixes
 
-- **Portfolio-Übersicht: Buttons flackerten (4K mit Skalierung)** – Auf grossen Bildschirmen mit Windows-Skalierung (z.B. 32" 4K mit 150 %) sprang der Button „Konto“ in der zweiten Button-Reihe ständig hin und her, und alle Portfolio-Fenster flackerten. Die Ausrichtung unter „Dividenden“ bleibt jetzt im verfügbaren Platz und kommt sofort zur Ruhe. *(nach v5.11.1)*
-
-- **Flatpak-Update: Hinweis auf den Neustart fehlte** – Nach dem Update kam die Meldung „Bitte starte die App neu“ teilweise nicht. Die App prüft jetzt zusätzlich selbst, ob die neue Version installiert ist, und zeigt den Hinweis direkt im Update-Fenster.
-
-- **macOS: „Stock Monitor ist beschädigt“ nach dem ersten Start** – Die Mac-Version (DMG) schrieb ihre Logdatei in das eigene Programmpaket. Damit stimmte die Signatur nicht mehr, und macOS konnte die App beim nächsten Öffnen als beschädigt melden. Das Log liegt jetzt unter `~/Library/Logs/Stock Monitor/`. Die App-Store-Version war nicht betroffen.
-
-- **Flatpak-Update: alte Update-Dateien werden gelöscht** – Heruntergeladene Pakete (je rund 170 MB) blieben nach jedem Update im Cache liegen und konnten zusammen mehrere GB belegen. Sie werden jetzt nach der Installation gelöscht, vorhandene alte Pakete beim nächsten Start.
+- **Portfolio-Übersicht: Buttons flackerten (4K mit Skalierung)** – Auf grossen Bildschirmen mit Skalierung (z.B. 32" 4K mit 150 %) sprang der Button „Konto“ in der zweiten Button-Reihe ständig hin und her, und alle Portfolio-Fenster flackerten. Die Ausrichtung unter „Dividenden“ bleibt jetzt im verfügbaren Platz und kommt sofort zur Ruhe.
 
 ---
 
@@ -39,20 +31,23 @@
 ---
 
 ## Status
-- v5.11.0 released am 16.12.2026 (Tag `v5.11.0` = Commit aea7a212), Update-Test 5.10.0 → 5.11.0 am 16.12. erfolgreich (Windows + Flatpak; beim Flatpak fehlte der Neustart-Hinweis, siehe Bug-Fixes)
-- Nächste Version: v5.11.1 (yfinance 1.9.0, `fast_info` ersetzt durch `yf_quick.py`, Flatpak-Neustart-Fix)
+- v5.11.1 released am 18.12.2026 (Tag `v5.11.1` = Commit ad8d36ad), Update-Test 5.11.0 → 5.11.1 erfolgreich
+- Nächste Version: v5.11.2 (Flacker-Fix Übersicht bei 4K mit Skalierung)
 - Danach: v5.12.0 mit Dark-Mode-Theme (`theme.py`)
 
 ## Release-Checkliste (am Release-Tag)
-- [x] Version 5.11.1 in `stock_monitor.py` (APP_VERSION) und `meson.build`
-- [ ] Version in Homepage (DE/EN), CHANGELOG
-- [ ] metainfo.xml (2×, auch in `fp/`): neuer `<release>`-Eintrag mit Datum
-- [ ] Ordner `Windows/` vollständig füllen, Windows-EXE bauen, ZIP mit `create_release_zip.bat` erstellen (keine Benutzerdateien im ZIP)
-- [ ] Flatpak bauen und kurz durchklicken (neue Datei `yf_quick.py` muss im Paket sein; yfinance 1.9.0 aus `fp/sources/`)
+- [x] Version 5.11.2 in `stock_monitor.py` (APP_VERSION) und `meson.build`
+- [ ] Version in Homepage (DE/EN)
+- [x] CHANGELOG
+- [x] metainfo.xml (2×, auch in `fp/`): neuer `<release>`-Eintrag mit Datum
+- [x] Ordner `Windows/` vollständig füllen
+- [ ] Windows-EXE bauen, ZIP mit `create_release_zip.bat` erstellen (keine Benutzerdateien im ZIP)
+- [ ] DMG auf dem MacBook bauen (aus dem Ordner `Windows/`)
+- [ ] Flatpak bauen und kurz durchklicken
 - [ ] Commit, Tag, GitHub-Release zuerst als Entwurf, Prüfsummen vergleichen, dann veröffentlichen
 - [ ] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release
 - [ ] GitHub-Release-Text: neue Features zuerst, Verbesserungen, Bug-Fixes zuletzt
-- [ ] Update-Pfad testen (5.11.0 → 5.11.1). Der neue Neustart-Hinweis (Flatpak) greift erst beim Update danach, weil das Update noch der alte Code ausführt
+- [ ] Update-Pfad testen (5.11.1 → 5.11.2)
 - [ ] Homepage hochladen, sobald das Release online ist
 
 ## Ideen / Backlog

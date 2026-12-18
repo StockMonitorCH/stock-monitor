@@ -5,6 +5,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [5.11.2] – 2026-12-18
+
+### Fixed
+
+- **Portfolio overview: buttons flickered (4K with display scaling)** – on large screens with display scaling (e.g. 32" 4K at 150 %), the "Account" button in the second button row jumped back and forth continuously, and all portfolio windows flickered. The alignment below "Dividends" now stays within the available space and settles immediately.
+
+---
+
 ## [5.11.1] – 2026-12-18
 
 ### Changed
