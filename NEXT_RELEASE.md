@@ -22,6 +22,8 @@
 
 ## Bug-Fixes
 
+- **Portfolio-Übersicht: Buttons flackerten (4K mit Skalierung)** – Auf grossen Bildschirmen mit Windows-Skalierung (z.B. 32" 4K mit 150 %) sprang der Button „Konto“ in der zweiten Button-Reihe ständig hin und her, und alle Portfolio-Fenster flackerten. Die Ausrichtung unter „Dividenden“ bleibt jetzt im verfügbaren Platz und kommt sofort zur Ruhe. *(nach v5.11.1)*
+
 - **Flatpak-Update: Hinweis auf den Neustart fehlte** – Nach dem Update kam die Meldung „Bitte starte die App neu“ teilweise nicht. Die App prüft jetzt zusätzlich selbst, ob die neue Version installiert ist, und zeigt den Hinweis direkt im Update-Fenster.
 
 - **macOS: „Stock Monitor ist beschädigt“ nach dem ersten Start** – Die Mac-Version (DMG) schrieb ihre Logdatei in das eigene Programmpaket. Damit stimmte die Signatur nicht mehr, und macOS konnte die App beim nächsten Öffnen als beschädigt melden. Das Log liegt jetzt unter `~/Library/Logs/Stock Monitor/`. Die App-Store-Version war nicht betroffen.
@@ -56,6 +58,7 @@
 ## Ideen / Backlog
 
 - [ ] Steuerauszug mit echtem Portfolio prüfen (CH-Saldo per heute vs. Konto-Fenster, DE/AT/US-Reiter „Realisierte Gewinne“). Formularfeld-Nummern (Anlage KAP 20/23, E1kv KZ 994/892) vor Release gegen aktuelle Formulare prüfen.
+- [ ] 4K mit 150 % Skalierung (2560 px logisch, z.B. 32" 4K): Übersicht nutzt das 4K-Button-Layout, das dafür zu eng ist → bei < ca. 3000 px das zweizeilige Full-HD-Layout verwenden (zusammen mit Bildschirm-Helfern in v5.12.0).
 - [ ] Full HD: neue Button-Anordnung der Übersicht (Konto neben Dividenden, Korrelation in Zeile 2) am echten Bildschirm prüfen, auch mit 125 % Skalierung.
 - [ ] Swissquote-Import: Kapitalerhöhung/Bezugsrechte (z.B. Credit Suisse 2022: „Ausgabe von Anrechten“, „Kapitalerhöhung“) werden nicht als Wertschriften importiert → Abgleich zeigt CHF −90.30. Nur umsetzen, falls es bei aktuellen Titeln wieder vorkommt.
 - [ ] Generischer CSV-Import: Kontobewegungen (Einzahlung, Zinsen, Gebühren) per Schlüsselwort + Spalte „Nettobetrag“ – sinnvoll erst zusammen mit einer Währungsspalte (siehe unten).

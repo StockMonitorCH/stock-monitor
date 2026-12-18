@@ -14624,23 +14624,47 @@ class PortfolioDialog(QMainWindow):
             _tax_row_4k.addItem(_konto_sp)
             _tax_row_4k.addWidget(konto_btn)
 
-            def _align_konto():
+            # Sicherung gegen Endlosschleife: höchstens 8 Korrekturen pro Anstoss
+            _konto_tries = [0]
+
+            def _align_konto(_again=False):
                 try:
                     par = konto_btn.parentWidget()
                     if par is None or not div_btn.isVisible():
                         return
+                    if _again:
+                        _konto_tries[0] += 1
+                        if _konto_tries[0] > 8:
+                            return
+                    else:
+                        _konto_tries[0] = 0
+                    if konto_btn.width() != div_btn.width():
+                        konto_btn.setFixedWidth(div_btn.width())
                     # Tatsächliche Positionen messen und um die Differenz korrigieren
                     # (Layout-Abstände/Ränder müssen so nicht vorausberechnet werden)
                     dx = (div_btn.mapTo(par, _QPt4k(0, 0)).x()
                           - konto_btn.mapTo(par, _QPt4k(0, 0)).x())
-                    if konto_btn.width() != div_btn.width():
-                        konto_btn.setFixedWidth(div_btn.width())
-                    if dx == 0:
+                    cur = _konto_sp.sizeHint().width()
+                    # Abstand begrenzen: Zeile 2 darf nie breiter werden als verfügbar.
+                    # Sonst werden die Buttons zusammengequetscht, „Konto“ rutscht weg,
+                    # der Abstand wächst weiter → Endlos-Neu-Layout = Flackern
+                    # (Windows 4K mit Skalierung, langer Portfolio-Status „Entsperren“)
+                    row_w = _tax_row_4k.geometry().width()
+                    if row_w <= 0:
                         return
-                    w = max(0, _konto_sp.sizeHint().width() + dx)
+                    rest = sum(max(b.minimumWidth(), b.minimumSizeHint().width())
+                               for b in (korr_btn, notes_ov_btn, pf_bewertung_btn,
+                                         indices_btn, tax_btn_ov)
+                               if not b.isHidden())
+                    max_w = max(0, row_w - konto_btn.width() - rest
+                                - 8 * max(0, _tax_row_4k.spacing()))
+                    w = min(max(0, cur + dx), max_w)
+                    if w == cur:
+                        return
                     _konto_sp.changeSize(w, 0, _QSP4k.Policy.Fixed, _QSP4k.Policy.Minimum)
                     _tax_row_4k.invalidate()
-                    QTimer.singleShot(0, _align_konto)   # nach dem Neu-Layout nachmessen
+                    # nach dem Neu-Layout nachmessen
+                    QTimer.singleShot(0, lambda: _align_konto(True))
                 except RuntimeError:
                     pass
 
