@@ -24,6 +24,7 @@ Version: 2026-01  (jährlich aktualisierbar; UK-Steuerjahr: 6. April – 5. Apri
 import os
 import sys as _sys_tax
 from tax_translations import TRT, get_tax_language
+import theme
 from yf_quick import quick_info
 
 # Windows-nativer Explorer-Dialog kann beim Zurücknavigieren abstürzen → eigenes Qt-Dialog nutzen
@@ -1153,9 +1154,7 @@ def _edit_age_dialog(parent, positions, year, fmt_fn=None):
     lay = QVBoxLayout(dlg)
     _info_html = TRT("tax_age_info", year=year)
     try:
-        from PyQt6.QtWidgets import QApplication as _QApp_age
-        from PyQt6.QtGui import QPalette as _QPal_l
-        if _QApp_age.palette().color(_QPal_l.ColorRole.Window).lightness() < 128:
+        if theme.is_dark():
             # Dark Mode: Link hell einfärben (Standard-Blau ist auf dunklem Grund kaum lesbar)
             _info_html = _info_html.replace("<a href=", "<a style='color:#6cb4ff' href=")
     except Exception:
@@ -1631,7 +1630,7 @@ def _make_gains_table(country_code, summary, num_fn):
             it = QTableWidgetItem(txt)
             it.setTextAlignment(al)
             if c == 7 and v is not None and abs(v) >= 0.005:
-                it.setForeground(QColor("#27ae60" if v > 0 else "#c0392b"))
+                it.setForeground(QColor("#27ae60" if v > 0 else theme.color("loss")))
             if c == 8 and r.get("wash"):
                 it.setForeground(QColor("#e67e22"))
             t.setItem(i, c, it)
@@ -1820,10 +1819,9 @@ def _build_tax_dialog(country_code, portfolio_data, parent=None, number_format="
         QApplication,
     )
     from PyQt6.QtCore import Qt
-    from PyQt6.QtGui  import QFont, QColor, QFontDatabase, QPalette as _QPalette_tax
+    from PyQt6.QtGui  import QFont, QColor, QFontDatabase
     import os
 
-    _dm = QApplication.palette().color(_QPalette_tax.ColorRole.Window).lightness() < 128
 
     rules   = TAX_RULES[country_code]
     calc_fn = CALC_FUNCS[country_code]
@@ -1888,12 +1886,12 @@ def _build_tax_dialog(country_code, portfolio_data, parent=None, number_format="
 
     _status_lbl = _QLbl(TRT("tax_loading_status", i=0, n=len(positions)))
     _status_lbl.setAlignment(_Qt2.AlignmentFlag.AlignCenter)
-    _status_lbl.setStyleSheet("color:#555; font-size:11px;")
+    _status_lbl.setStyleSheet(f"color:{theme.color('text_hint')}; font-size:11px;")
     _lv.addWidget(_status_lbl)
 
     _sym_lbl = _QLbl("")
     _sym_lbl.setAlignment(_Qt2.AlignmentFlag.AlignCenter)
-    _sym_lbl.setStyleSheet("color:#2980b9; font-size:11px; font-style:italic;")
+    _sym_lbl.setStyleSheet(f"color:{theme.color('progress_text')}; font-size:11px; font-style:italic;")
     _lv.addWidget(_sym_lbl)
 
     # Dollarnoten rotieren: 💵 💴 💶 💷
@@ -2066,7 +2064,7 @@ def _build_tax_dialog(country_code, portfolio_data, parent=None, number_format="
     title_lbl = QLabel(
         TRT("tax_main_heading", flag=rules['flag'], name=rules['name'], year=rules['year'])
     )
-    _title_color = "#e0e0e0" if _dm else "#1a1a2e"
+    _title_color = theme.color("heading")
     title_lbl.setStyleSheet(f"font-size:15px; margin-bottom:2px; color:{_title_color};")
     main_layout.addWidget(title_lbl)
     if _stmt_cur:
@@ -2083,16 +2081,10 @@ def _build_tax_dialog(country_code, portfolio_data, parent=None, number_format="
     rule_lbl = QLabel(rules[_disc_key])
     rule_lbl.setWordWrap(True)
     rule_lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-    if _dm:
-        rule_lbl.setStyleSheet(
-            "background:#0d2a3d; border:1px solid #1a4a6a; border-radius:4px;"
-            "padding:6px 8px; font-size:11px; color:#cdd6f4;"
-        )
-    else:
-        rule_lbl.setStyleSheet(
-            "background:#f0f4ff; border:1px solid #c0c8e8; border-radius:4px;"
-            "padding:6px 8px; font-size:11px; color:#334;"
-        )
+    rule_lbl.setStyleSheet(
+        f"background:{theme.color('tax_rule_bg')}; border:1px solid {theme.color('tax_rule_border')}; border-radius:4px;"
+        f"padding:6px 8px; font-size:11px; color:{theme.color('tax_rule_text')};"
+    )
     main_layout.addWidget(rule_lbl)
 
     # ── Positions-Tabelle ─────────────────────────────────────────────────────
@@ -2182,16 +2174,10 @@ def _build_tax_dialog(country_code, portfolio_data, parent=None, number_format="
     sumframe = QFrame()
     sumframe.setObjectName("taxSumFrame")
     sumframe.setFrameShape(QFrame.Shape.StyledPanel)
-    if _dm:
-        sumframe.setStyleSheet(
-            "QFrame#taxSumFrame{background:#1e2535; border:1px solid #2a3a4a; border-radius:5px;}"
-            "QLabel{font-size:12px;}"
-        )
-    else:
-        sumframe.setStyleSheet(
-            "QFrame#taxSumFrame{background:#f8f9fa; border:1px solid #dde; border-radius:5px;}"
-            "QLabel{font-size:12px;}"
-        )
+    sumframe.setStyleSheet(
+        f"QFrame#taxSumFrame{{background:{theme.color('summary_bg')}; border:1px solid {theme.color('tax_sum_border')}; border-radius:5px;}}"
+        "QLabel{font-size:12px;}"
+    )
     _sum_outer = QHBoxLayout(sumframe)
     _sum_outer.setContentsMargins(12, 8, 12, 8)
     _sum_outer.setSpacing(24)
@@ -2232,8 +2218,8 @@ def _build_tax_dialog(country_code, portfolio_data, parent=None, number_format="
             lbl.setStyleSheet(f"color:{color};")
         _sum_target[0].addWidget(lbl)
 
-    _muted = "#999" if _dm else "#666"
-    _STYLE_COLOR = {"tax": "#c0392b", "net": "#27ae60", "warn": "#e67e22", "info": None}
+    _muted = theme.color("tax_muted")
+    _STYLE_COLOR = {"tax": theme.color("loss"), "net": "#27ae60", "warn": "#e67e22", "info": None}
 
     def _fill_extra():
         _lines = extra_summary_lines(country_code, summary)
@@ -2270,29 +2256,29 @@ def _build_tax_dialog(country_code, portfolio_data, parent=None, number_format="
 
         if country_code == "AT":
             _sum_row(TRT("tax_sum_kest_div"),
-                     _num(summary["total_kest_div"]) + f"  {cur}", color="#c0392b")
+                     _num(summary["total_kest_div"]) + f"  {cur}", color=theme.color("loss"))
             _sum_row(TRT("tax_sum_foreign_tax"),
-                     _num(summary["total_foreign_tax"]) + f"  {cur}", color="#c0392b")
+                     _num(summary["total_foreign_tax"]) + f"  {cur}", color=theme.color("loss"))
             if summary.get("gains") is None:
                 _sum_row(TRT("tax_sum_kest_gain"),
                          _num(summary["total_kest_gain"]) + f"  {cur}", color="#e67e22")
             _sum_row(TRT("tax_sum_age"),
                      _num(summary.get("total_age", 0)) + f"  {cur}")
             _sum_row(TRT("tax_sum_kest_age"),
-                     _num(summary.get("total_kest_age", 0)) + f"  {cur}", color="#c0392b")
+                     _num(summary.get("total_kest_age", 0)) + f"  {cur}", color=theme.color("loss"))
             _sum_row(TRT("tax_sum_total_tax"),
-                     _num(summary["total_tax"]) + f"  {cur}", bold=True, color="#c0392b")
+                     _num(summary["total_tax"]) + f"  {cur}", bold=True, color=theme.color("loss"))
             _sum_row(TRT("tax_sum_net_div_kest"),
                      _num(summary["net_dividends"]) + f"  {cur}", bold=True, color="#27ae60")
             if rules.get("verlustausgleich"):
                 _sum_row(TRT("tax_sum_verlustausgleich"), rules["verlustausgleich_note"])
         elif country_code == "CH":
             _sum_row(TRT("tax_sum_vst"),
-                     _num(summary["total_vst"]) + f"  {cur}", color="#c0392b")
+                     _num(summary["total_vst"]) + f"  {cur}", color=theme.color("loss"))
             _sum_row(TRT("tax_sum_foreign_tax_est"),
-                     _num(summary["total_foreign_tax"]) + f"  {cur}", color="#c0392b")
+                     _num(summary["total_foreign_tax"]) + f"  {cur}", color=theme.color("loss"))
             _sum_row(TRT("tax_sum_total_tax_ch"),
-                     _num(summary["total_tax"]) + f"  {cur}", bold=True, color="#c0392b")
+                     _num(summary["total_tax"]) + f"  {cur}", bold=True, color=theme.color("loss"))
             _sum_row(TRT("tax_sum_net_div_ch"),
                      _num(summary["net_dividends"]) + f"  {cur}", bold=True, color="#27ae60")
             if rules.get("wealth_tax"):
@@ -2303,11 +2289,11 @@ def _build_tax_dialog(country_code, portfolio_data, parent=None, number_format="
             _sum_row(TRT("tax_sum_taxable_div"),
                      _num(summary["taxable_dividends"]) + f"  {cur}")
             _sum_row(TRT("tax_sum_abgeltung"),
-                     _num(summary["abgeltungssteuer"]) + f"  {cur}", color="#c0392b")
+                     _num(summary["abgeltungssteuer"]) + f"  {cur}", color=theme.color("loss"))
             _sum_row(TRT("tax_sum_soli"),
-                     _num(summary["soli"]) + f"  {cur}", color="#c0392b")
+                     _num(summary["soli"]) + f"  {cur}", color=theme.color("loss"))
             _sum_row(TRT("tax_sum_total_tax_de"),
-                     _num(summary["total_tax"]) + f"  {cur}", bold=True, color="#c0392b")
+                     _num(summary["total_tax"]) + f"  {cur}", bold=True, color=theme.color("loss"))
             _sum_row(TRT("tax_sum_net_div_de"),
                      _num(summary["net_dividends"]) + f"  {cur}", bold=True, color="#27ae60")
         elif country_code == "UK":
@@ -2316,12 +2302,12 @@ def _build_tax_dialog(country_code, portfolio_data, parent=None, number_format="
             _sum_row(TRT("tax_sum_taxable_div_uk"),
                      _num(summary["taxable_dividends"]) + "  GBP")
             _sum_row(TRT("tax_sum_div_tax_basic"),
-                     _num(summary["div_tax_basic"]) + "  GBP", color="#c0392b")
+                     _num(summary["div_tax_basic"]) + "  GBP", color=theme.color("loss"))
             _sum_row(TRT("tax_sum_net_div_uk"),
                      _num(summary["net_dividends"]) + "  GBP", bold=True, color="#27ae60")
         elif country_code == "US":
             _sum_row(TRT("tax_sum_total_tax_us"),
-                     _num(summary["total_tax"]) + f"  {cur}", bold=True, color="#c0392b")
+                     _num(summary["total_tax"]) + f"  {cur}", bold=True, color=theme.color("loss"))
             _sum_row(TRT("tax_sum_net_div_us"),
                      _num(summary["net_dividends"]) + f"  {cur}", bold=True, color="#27ae60")
         sum_layout.addStretch()
@@ -2336,7 +2322,7 @@ def _build_tax_dialog(country_code, portfolio_data, parent=None, number_format="
         _ws_frame = QWidget()
         _ws_frame.setStyleSheet(
             "QWidget { background:%s; border:1px solid %s; border-radius:4px; }" % (
-                ("#2a2000", "#6a5000") if _dm else ("#fff3cd", "#e6a817"))
+                theme.color("wash_bg"), theme.color("wash_border"))
         )
         _ws_hl = QHBoxLayout(_ws_frame)
         _ws_hl.setContentsMargins(10, 6, 10, 6)
@@ -2350,7 +2336,7 @@ def _build_tax_dialog(country_code, portfolio_data, parent=None, number_format="
         _ws_lbl = QLabel(TRT("tax_wash_sale_text"))
         _ws_lbl.setWordWrap(True)
         _ws_lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        _ws_lbl.setStyleSheet(f"border:none; background:transparent; font-size:10px; color:{'#f0c040' if _dm else '#7d4800'};")
+        _ws_lbl.setStyleSheet(f"border:none; background:transparent; font-size:10px; color:{theme.color('wash_text')};")
         _ws_hl.addWidget(_ws_lbl, 1)
         main_layout.addWidget(_ws_frame)
 
@@ -2358,7 +2344,7 @@ def _build_tax_dialog(country_code, portfolio_data, parent=None, number_format="
     _disc_frame = QWidget()
     _disc_frame.setStyleSheet(
         "QWidget { background:%s; border:1px solid %s; border-radius:4px; }" % (
-            ("#2a2000", "#6a5000") if _dm else ("#fff8e1", "#f0c040"))
+            theme.color("disclaimer_bg"), theme.color("disclaimer_border"))
     )
     _disc_hl = QHBoxLayout(_disc_frame)
     _disc_hl.setContentsMargins(10, 6, 10, 6)
@@ -2374,7 +2360,7 @@ def _build_tax_dialog(country_code, portfolio_data, parent=None, number_format="
     disc_lbl = QLabel(TRT("tax_disclaimer_global"))
     disc_lbl.setWordWrap(True)
     disc_lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-    disc_lbl.setStyleSheet(f"border:none; background:transparent; font-size:10px; color:{'#aaa' if _dm else '#555'};")
+    disc_lbl.setStyleSheet(f"border:none; background:transparent; font-size:10px; color:{theme.color('text_hint')};")
     _disc_hl.addWidget(disc_lbl, 1)
     main_layout.addWidget(_disc_frame)
 
@@ -2970,7 +2956,7 @@ code { background: #f5f5f5; padding: 1px 4px; border-radius: 3px; font-size: 12p
         _lang_row = _QHL()
         _lang_row.setContentsMargins(0, 0, 0, 4)
         _lang_lbl = _QL(TRT("tax_help_lang_label"))
-        _lang_lbl.setStyleSheet("color:#555; font-size:11px;")
+        _lang_lbl.setStyleSheet(f"color:{theme.color('text_hint')}; font-size:11px;")
         _lang_combo = _QCB()
         _lang_combo.addItem("DE")
         _lang_combo.addItem("EN")
@@ -2987,9 +2973,7 @@ code { background: #f5f5f5; padding: 1px 4px; border-radius: 3px; font-size: 12p
         _tb.setOpenExternalLinks(False)
         _tb.setReadOnly(True)
 
-        from PyQt6.QtWidgets import QApplication as _QApp_th
-        from PyQt6.QtGui import QPalette as _QPal_th
-        _dm_th = _QApp_th.palette().color(_QPal_th.ColorRole.Window).lightness() < 128
+        _dm_th = theme.is_dark()
         _CSS_DARK_TAX = """<style>
             body { background-color: #1e1e2e !important; color: #cdd6f4 !important; }
             h3 { color: #89b4fa !important; }
@@ -3140,7 +3124,7 @@ def _save_tax_data(parent_widget, tax_data, country_code):
     title_lbl = QLabel(TRT("tax_pw_set_heading"))
     title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay.addWidget(title_lbl)
-    hint_lbl = QLabel(TRT("tax_pw_set_hint"))
+    hint_lbl = QLabel(theme.html(TRT("tax_pw_set_hint")))
     hint_lbl.setWordWrap(True)
     hint_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lay.addWidget(hint_lbl)
@@ -3161,7 +3145,7 @@ def _save_tax_data(parent_widget, tax_data, country_code):
     bar_cl.addWidget(strength_bar); bar_cl.addStretch()
     lay.addWidget(bar_container)
     strength_lbl = QLabel(""); strength_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    strength_lbl.setStyleSheet("font-size:11px; color:#555;")
+    strength_lbl.setStyleSheet(f"font-size:11px; color:{theme.color('text_hint')};")
     lay.addWidget(strength_lbl)
 
     lay.addWidget(QLabel(TRT("tax_pw_confirm_label")))
@@ -3447,10 +3431,9 @@ def _export_tax_form(parent_widget, tax_data, country_code):
         QComboBox, QFileDialog, QMessageBox, QFrame, QWidget, QApplication,
     )
     from PyQt6.QtCore import Qt
-    from PyQt6.QtGui import QFont, QFontDatabase, QPalette as _QPalette_form
+    from PyQt6.QtGui import QFont, QFontDatabase
     import sys as _sys
 
-    _dm_form = QApplication.palette().color(_QPalette_form.ColorRole.Window).lightness() < 128
 
     # Emoji-Font ermitteln
     _ef_form = None
@@ -3470,10 +3453,10 @@ def _export_tax_form(parent_widget, tax_data, country_code):
     lyt.setSpacing(10)
 
     title_lbl  = QLabel()
-    title_lbl.setStyleSheet(f"font-size:14px; font-weight:bold; color:{'#e0e0e0' if _dm_form else '#1a1a2e'};")
+    title_lbl.setStyleSheet(f"font-size:14px; font-weight:bold; color:{theme.color('heading')};")
     info_lbl   = QLabel()
     info_lbl.setWordWrap(True)
-    info_lbl.setStyleSheet(f"color:{'#cdd6f4' if _dm_form else '#444'}; font-size:11px;")
+    info_lbl.setStyleSheet(f"color:{theme.color('tax_info_text')}; font-size:11px;")
     lyt.addWidget(title_lbl)
     lyt.addWidget(info_lbl)
 
@@ -3485,7 +3468,7 @@ def _export_tax_form(parent_widget, tax_data, country_code):
     region_combo = QComboBox()
     region_combo.setMinimumHeight(28)
     stichtag_lbl = QLabel()
-    stichtag_lbl.setStyleSheet(f"color:{'#aaa' if _dm_form else '#666'}; font-size:10px;")
+    stichtag_lbl.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:10px;")
     lyt.addWidget(region_lbl)
     lyt.addWidget(region_combo)
     lyt.addWidget(stichtag_lbl)
@@ -3493,7 +3476,7 @@ def _export_tax_form(parent_widget, tax_data, country_code):
     _disc_frame = QWidget()
     _disc_frame.setStyleSheet(
         "QWidget { background:%s; border-left:3px solid #ffc107; border-radius:3px; }" % (
-            "#2a2000" if _dm_form else "#fff8e1")
+            theme.color("disclaimer_bg"))
     )
     _disc_hl = QHBoxLayout(_disc_frame)
     _disc_hl.setContentsMargins(8, 6, 8, 6)
@@ -3507,7 +3490,7 @@ def _export_tax_form(parent_widget, tax_data, country_code):
     disc_lbl = QLabel()
     disc_lbl.setWordWrap(True)
     disc_lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-    disc_lbl.setStyleSheet(f"border:none; background:transparent; font-size:10px; color:{'#aaa' if _dm_form else '#555'};")
+    disc_lbl.setStyleSheet(f"border:none; background:transparent; font-size:10px; color:{theme.color('text_hint')};")
     _disc_hl.addWidget(disc_lbl, 1)
     lyt.addWidget(_disc_frame)
 
@@ -3774,7 +3757,7 @@ def _export_tax_form(parent_widget, tax_data, country_code):
             state_combo.addItem(sn, sc)
         state_combo.setCurrentIndex(0)
         state_note = QLabel(TRT("tax_form_us_state_note"))
-        state_note.setStyleSheet("color:#666; font-size:10px;")
+        state_note.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:10px;")
         lyt.addWidget(state_lbl)
         lyt.addWidget(state_combo)
         lyt.addWidget(state_note)
@@ -3794,7 +3777,7 @@ def _export_tax_form(parent_widget, tax_data, country_code):
             filing_combo.addItem(fn, fc)
         filing_combo.setCurrentIndex(0)
         filing_note = QLabel(TRT("tax_form_us_filing_note"))
-        filing_note.setStyleSheet("color:#666; font-size:10px;")
+        filing_note.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:10px;")
         lyt.addWidget(filing_lbl)
         lyt.addWidget(filing_combo)
         lyt.addWidget(filing_note)

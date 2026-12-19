@@ -3,6 +3,8 @@ portfolio_analysis_extended.py — Erweiterte Portfolio-Synthese (Stufe 2)
 Nutzt yfinance für Netzwerk-Metriken. Kein API-Key erforderlich.
 """
 from __future__ import annotations
+
+import theme
 import math
 import random
 from typing import Optional
@@ -537,9 +539,10 @@ def _compose_text(
 
 def _render_stars_html(stars: dict, dark_mode: bool, language: str) -> str:
     is_de      = (language == 'DE')
-    text_col   = '#e0e0e0' if dark_mode else '#2c3e50'
-    bg_col     = '#1e2a1e' if dark_mode else '#fffdf0'
-    border_col = '#3a5040' if dark_mode else '#e0d060'
+    pal = theme.palette('stars', dark_mode)
+    text_col   = pal['text']
+    bg_col     = pal['bg']
+    border_col = pal['border']
 
     labels = {
         'performance': "Performance",
@@ -697,9 +700,10 @@ def analyze_extended(
     )
 
     # ── Compose HTML ──────────────────────────────────────────────────────
-    text_col   = '#d8e0e8' if dark_mode else '#2c3e50'
-    bg_col     = '#1a2030' if dark_mode else '#f4f7fb'
-    border_col = '#2e4060' if dark_mode else '#c0cfe0'
+    pal = theme.palette('extended', dark_mode)
+    text_col   = pal['text']
+    bg_col     = pal['bg']
+    border_col = pal['border']
 
     archetype_labels = {
         'aggressive_growth': "Aggressiver Wachstumsinvestor" if is_de else "Aggressive Growth Investor",
@@ -717,7 +721,7 @@ def analyze_extended(
     pf_type_lbl     = "Portfolio-Typ" if is_de else "Portfolio Type"
     analysis_title  = "Erweiterte Portfolio-Analyse" if is_de else "Extended Portfolio Analysis"
 
-    subtitle_col = '#a0aabb' if dark_mode else '#4a5568'
+    subtitle_col = pal['subtitle']
     header_html = (
         f"<div style='background:{bg_col};border:1px solid {border_col};"
         f"border-radius:10px;padding:14px 18px;margin:0 0 12px'>"

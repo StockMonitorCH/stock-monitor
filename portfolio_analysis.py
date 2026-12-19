@@ -4,6 +4,8 @@ Keine API-Keys erforderlich. Alle Analysen basieren auf gecachten lokalen Daten.
 """
 from __future__ import annotations
 
+import theme
+
 CRYPTO_SUFFIXES = ('-USD', '-EUR', '-CHF', '-BTC')
 
 def _is_crypto(sym: str) -> bool:
@@ -263,28 +265,7 @@ def analyze_portfolio(
         ov_color = "#e74c3c"
 
     # ── Theme ─────────────────────────────────────────────────────────
-    if dark_mode:
-        th = {
-            'section_bg':  '#252d25',
-            'section_alt': '#25252d',
-            'action_bg':   '#2d2d14',
-            'border':      '#484848',
-            'title':       '#e8f4e8',
-            'body':        '#d0dcd0',
-            'subtext':     '#a0b4a0',
-            'ov_sub':      '#909090',
-        }
-    else:
-        th = {
-            'section_bg':  '#f8f9fa',
-            'section_alt': '#f8f9fa',
-            'action_bg':   '#fef9e7',
-            'border':      '#d0d8e0',
-            'title':       '#1a2a3a',
-            'body':        '#243040',
-            'subtext':     '#4a5a6a',
-            'ov_sub':      '#606878',
-        }
+    th = theme.palette('assessment', dark_mode)
 
     # Pre-assign theme values used inside f-strings (avoids nested-quote SyntaxError)
     _th_border  = th['border']

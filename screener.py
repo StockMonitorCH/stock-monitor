@@ -10,6 +10,7 @@ import os
 import sys
 from typing import Optional
 
+import theme
 import yfinance as yf
 from PyQt6.QtCore import QThread, pyqtSignal, Qt
 from PyQt6.QtGui import QColor, QFont, QFontDatabase
@@ -838,7 +839,7 @@ class StockScreenerDialog(QDialog):
         f2.addWidget(self._or_btn)
 
         self._logic_hint = QLabel("")
-        self._logic_hint.setStyleSheet("color:#666; font-size:11px;")
+        self._logic_hint.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:11px;")
         f2.addWidget(self._logic_hint)
         f2.addStretch()
 
@@ -852,7 +853,7 @@ class StockScreenerDialog(QDialog):
         self._progress_bar.setVisible(False)
 
         self._progress_lbl = QLabel("")
-        self._progress_lbl.setStyleSheet("color:#555; font-size:11px;")
+        self._progress_lbl.setStyleSheet(f"color:{theme.color('text_hint')}; font-size:11px;")
         self._progress_lbl.setVisible(False)
 
         prog_row = QHBoxLayout()
@@ -862,7 +863,7 @@ class StockScreenerDialog(QDialog):
 
         # ── Status-Label ──────────────────────────────────────────────────────
         self._status_lbl = QLabel(TR('scr_lbl_hint'))
-        self._status_lbl.setStyleSheet("color:#666; font-size:11px;")
+        self._status_lbl.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:11px;")
         self._status_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         outer.addWidget(self._status_lbl)
 

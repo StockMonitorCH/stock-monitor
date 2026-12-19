@@ -10,10 +10,11 @@ import sys
 from datetime import datetime
 from typing import Optional
 
+import theme
 from yf_quick import quick_info
 
 from PyQt6.QtCore import Qt, QThread, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QFontDatabase, QPalette
+from PyQt6.QtGui import QColor, QFont, QFontDatabase
 from PyQt6.QtWidgets import (
     QStyledItemDelegate,
     QAbstractItemView, QCheckBox, QComboBox, QDialog, QDoubleSpinBox,
@@ -56,10 +57,6 @@ def _scenarios_dir() -> str:
 
 # ── Kleine Helfer ─────────────────────────────────────────────────────────────
 
-# Gitterlinien der Monte-Carlo-Ergebnistabellen im Dark Mode (Kontrast ≥ 3:1 zu allen Zeilenfarben)
-MC_GRID_DARK = "#6b7a8f"
-
-
 class _CellLineDelegate(QStyledItemDelegate):
     """Zeichnet die Zellinhalte normal (inkl. Zeilenfarbe) und dazu den rechten
     und unteren Rand als 1-px-Linie – an exakt derselben Stelle wie die
@@ -86,10 +83,7 @@ def mc_style_result_table(table, dark: bool) -> None:
     Spaltenlinien bei jeder Skalierung (Full HD, 4K, 125 %/150 %/200 %) exakt
     übereinander – vorher war die Kopfzeile ab 125 % um 1 Pixel versetzt.
     """
-    if dark:
-        grid, hdr_bg, hdr_fg = MC_GRID_DARK, "#2b3340", "#e0e6ee"
-    else:
-        grid, hdr_bg, hdr_fg = "#c8ced6", "#f0f2f5", "#2c3e50"
+    grid, hdr_bg, hdr_fg = (theme.color(n, dark) for n in ("mc_grid", "mc_head_bg", "mc_head_text"))
     table.setShowGrid(False)
     table.setItemDelegate(_CellLineDelegate(grid, table))
     table.setStyleSheet(
@@ -150,11 +144,6 @@ def _fmt(value: float, decimals: int = 2) -> str:
     elif nfmt == 'DE':
         formatted = formatted.replace(',', 'X').replace('.', ',').replace('X', '.')
     return f"-{formatted}" if value < 0 else formatted
-
-
-def _is_dark() -> bool:
-    return QApplication.palette().color(
-        QPalette.ColorRole.Window).lightness() < 128
 
 
 # ── Symbol-Typ Klassifizierung ────────────────────────────────────────────────
@@ -649,7 +638,7 @@ class ScenarioEditorDialog(QDialog):
         self._fx         = fx_rate
         self._cur_sym    = {'USD': '$', 'CHF': 'CHF ', 'EUR': '€',
                             'GBP': '£'}.get(currency, '$')
-        self._dm         = _is_dark()
+        self._dm         = theme.is_dark()
         self._ef         = _emoji_font(10)
 
         # Echtes Portfolio: {sym: value_usd} aus Cache
@@ -783,7 +772,7 @@ class ScenarioEditorDialog(QDialog):
         lay.setSpacing(6); lay.setContentsMargins(8, 8, 8, 8)
 
         # Info
-        info_bg = '#0d2a3d' if self._dm else '#EBF5FB'
+        info_bg = theme.color("info_bg")
         info = QLabel(TR('scen_lbl_info'))
         info.setWordWrap(True)
         info.setStyleSheet(
@@ -874,7 +863,7 @@ class ScenarioEditorDialog(QDialog):
         lay.setSpacing(6); lay.setContentsMargins(8, 8, 8, 8)
 
         # Info
-        info_bg = '#0d2a3d' if self._dm else '#EBF5FB'
+        info_bg = theme.color("info_bg")
         info = QLabel(TR('lbl_mc_info'))
         info.setWordWrap(True)
         info.setStyleSheet(
@@ -937,7 +926,7 @@ class ScenarioEditorDialog(QDialog):
 
         # Status
         self._mc_status = QLabel('')
-        self._mc_status.setStyleSheet('color:#666;font-size:11px;')
+        self._mc_status.setStyleSheet(f'color:{theme.color("text_muted")};font-size:11px;')
         lay.addWidget(self._mc_status)
 
         # Chart + Lade-Overlay
@@ -1014,7 +1003,7 @@ class ScenarioEditorDialog(QDialog):
         commodities = {s: v for s, v in self._positions.items()
                        if _sym_type(s) == 'commodity'}
 
-        grp_hdr_bg = QColor('#34495e') if self._dm else QColor('#2c3e50')
+        grp_hdr_bg = QColor(theme.color('mc_group_bg', self._dm))
         grp_hdr_fg = QColor('#ecf0f1')
 
         groups = [
@@ -1156,16 +1145,16 @@ class ScenarioEditorDialog(QDialog):
             txt += f"  {TR('scen_warn_over_limit')}"
 
         if not self._locked:
-            bg = '#1a3a1a' if self._dm else '#e8f5e9'
+            bg = theme.color('scen_open_bg', self._dm)
             col = '#27ae60'
         elif abs(diff_pct) <= 10:
-            bg = '#1a3a1a' if self._dm else '#eafaf1'
+            bg = theme.color('scen_ok_bg', self._dm)
             col = '#27ae60'
         elif abs(diff_pct) <= 15:
-            bg = '#3a2a00' if self._dm else '#fef9e7'
+            bg = theme.color('scen_near_bg', self._dm)
             col = '#d35400'
         else:
-            bg = '#3a1a1a' if self._dm else '#fdecea'
+            bg = theme.color('scen_over_bg', self._dm)
             col = '#c0392b'
 
         self._total_lbl.setText(txt)
@@ -1302,9 +1291,9 @@ class ScenarioEditorDialog(QDialog):
                 status_lbl.setText(TR('scen_msg_sym_not_found'))
                 _clear_suggestions()
                 if suggestions:
-                    _dm_s = _is_dark()
+                    _dm_s = theme.is_dark()
                     sugg_hdr = QLabel(TR('scen_lbl_suggestions'))
-                    sugg_hdr.setStyleSheet(f'font-size:11px;color:{"#aaa" if _dm_s else "#555"};font-style:italic;')
+                    sugg_hdr.setStyleSheet(f'font-size:11px;color:{theme.color("text_hint")};font-style:italic;')
                     sugg_lay.addWidget(sugg_hdr)
                     for s_sym, s_name in suggestions[:5]:
                         lbl = f"  {s_sym}  –  {s_name}" if s_name else f"  {s_sym}"
@@ -1338,7 +1327,7 @@ class ScenarioEditorDialog(QDialog):
             ok_btn.setEnabled(False)
             ca_btn.setEnabled(False)
             _clear_suggestions()
-            status_lbl.setStyleSheet('color:#2471A3;font-size:11px;')
+            status_lbl.setStyleSheet(f'color:{theme.color("status_blue")};font-size:11px;')
             status_lbl.setText(TR('scen_msg_checking'))
             w = _SymSearchWorker(sym, add_dlg)
             _worker_ref[0] = w
@@ -1641,14 +1630,9 @@ class ScenarioEditorDialog(QDialog):
             scen['p75'][-1]*fx, scen['p90'][-1]*fx, scen['portfolio_value']*fx)
 
         # Zeilenfarben je Modus (gleiche Palette wie die Monte-Carlo-Ansicht im Portfolio)
-        if self._dm:
-            RC_BASE  = ['#1e2a35', '#2d1515', '#2d1f0a', '#0d2030', '#0d2a1a', '#0a2015']
-            TXT_COL  = QColor('#cdd6f4')
-            POS_COL, NEG_COL = '#2ecc71', '#ff6b6b'
-        else:
-            RC_BASE  = ['#f8f9fa', '#fdecea', '#fef5ec', '#eaf6fb', '#eafaf1', '#d5f5e3']
-            TXT_COL  = QColor('#2c3e50')
-            POS_COL, NEG_COL = '#1a7a43', '#b03a2e'
+        RC_BASE = theme.mc_row_colors(self._dm)
+        TXT_COL = QColor(theme.color('text', self._dm))
+        POS_COL, NEG_COL = theme.color('mc_gain', self._dm), theme.color('mc_loss', self._dm)
 
         if real is not None:
             # Vergleichsmodus: 4 Spalten – Kennzahl | Szenario | Echtes Portfolio | Differenz

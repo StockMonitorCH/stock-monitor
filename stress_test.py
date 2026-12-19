@@ -7,6 +7,7 @@ Alle UI-Strings kommen aus stress_test_translations.py (TRS).
 """
 from __future__ import annotations
 
+import theme
 from stress_test_translations import TRS
 
 # ── Historische Szenarien ─────────────────────────────────────────────────────
@@ -121,9 +122,7 @@ def _draw_chart(fig, result: dict, dark_mode: bool) -> None:
     """Zeichnet die Erholungskurve in das matplotlib-Figure."""
     fig.clear()
 
-    bg   = "#1e1e2e" if dark_mode else "#ffffff"
-    fg   = "#cdd6f4" if dark_mode else "#2c3e50"
-    grid = "#333355" if dark_mode else "#e0e0e0"
+    bg, fg, grid = theme.chart_colors(dark_mode)
 
     fig.patch.set_facecolor(bg)
     ax = fig.add_subplot(111)
@@ -164,16 +163,21 @@ def _draw_chart(fig, result: dict, dark_mode: bool) -> None:
             fontsize=8, color=fg, alpha=0.8)
 
     ax.axvline(x=bear_months, color="#e74c3c", linestyle=":", linewidth=1, alpha=0.5)
-    offset_x = (bear_months + recovery_months) * 0.03
+    mc_pct = result.get("mc_pct")
+
+    # Beschriftung unter dem Tiefpunkt und rechts davon: dort verläuft die Kurve
+    # nie. Liegt die Margin-Call-Linie knapp darunter, kommt der Text unter diese.
+    label_y = trough_pct
+    if mc_pct is not None and mc_pct > 9 and 0 <= trough_pct - mc_pct <= 14:
+        label_y = mc_pct
     ax.annotate(
         f"{TRS('lbl_trough')}: {drawdown * 100:.0f}%",
-        xy=(bear_months, trough_pct),
-        xytext=(bear_months + offset_x, trough_pct + 4),
-        fontsize=8, color="#e74c3c",
-        arrowprops=dict(arrowstyle="-", color="#e74c3c", alpha=0.5),
+        xy=(bear_months, label_y),
+        xytext=(8, -5), textcoords="offset points",
+        ha="left", va="top",
+        fontsize=8, color="#e74c3c", zorder=7,
     )
 
-    mc_pct = result.get("mc_pct")
     if mc_pct is not None:
         ax.axhline(y=mc_pct, color="#e74c3c", linestyle="--",
                    linewidth=1.8, alpha=0.9, zorder=6)
@@ -215,7 +219,6 @@ def show_stress_test_dialog(parent, portfolio_value: float, currency: str = "USD
         QDoubleSpinBox, QSpinBox, QLineEdit, QMessageBox,
     )
     from PyQt6.QtCore import Qt
-    from PyQt6.QtGui import QPalette
     from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
     from matplotlib.figure import Figure
 
@@ -223,8 +226,8 @@ def show_stress_test_dialog(parent, portfolio_value: float, currency: str = "USD
         QMessageBox.information(parent, TRS("title"), TRS("err_no_pf"))
         return
 
-    _dm    = QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
-    _muted = "#aaa" if _dm else "#666"
+    _dm    = theme.is_dark()
+    _muted = theme.color("text_muted")
     _red   = "#e74c3c"
     _green = "#27ae60"
 
@@ -553,7 +556,7 @@ def show_stress_test_dialog(parent, portfolio_value: float, currency: str = "USD
     disc.setWordWrap(True)
     disc.setStyleSheet(
         f"color:{_muted}; font-size:10px; font-style:italic; "
-        f"padding:4px 0; border-top:1px solid {'#444' if _dm else '#ddd'};"
+        f"padding:4px 0; border-top:1px solid {theme.color('separator')};"
     )
     outer.addWidget(disc)
 

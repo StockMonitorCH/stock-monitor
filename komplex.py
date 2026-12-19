@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+
+import theme
 from collections import OrderedDict
 
 from komplex_translations import TRK
@@ -519,8 +521,7 @@ def _ax_style(ax, fig, bg, fg, grid):
 
 def _draw_rolling(fig, rolling: dict, bm: str, dark: bool) -> None:
     fig.clear()
-    bg, fg, grid = (("#1e1e2e", "#cdd6f4", "#333355") if dark
-                    else ("#ffffff", "#2c3e50", "#e0e0e0"))
+    bg, fg, grid = theme.chart_colors(dark)
     ax = fig.add_subplot(111)
     _ax_style(ax, fig, bg, fg, grid)
     palette = {30: "#e74c3c", 60: "#f39c12", 90: "#2980b9"}
@@ -550,8 +551,7 @@ def _draw_rolling(fig, rolling: dict, bm: str, dark: bool) -> None:
 
 def _draw_var(fig, var_data: dict, dark: bool) -> None:
     fig.clear()
-    bg, fg, grid = (("#1e1e2e", "#cdd6f4", "#333355") if dark
-                    else ("#ffffff", "#2c3e50", "#e0e0e0"))
+    bg, fg, grid = theme.chart_colors(dark)
     ax = fig.add_subplot(111)
     _ax_style(ax, fig, bg, fg, grid)
     arr = var_data.get("returns", np.array([]))
@@ -575,8 +575,7 @@ def _draw_var(fig, var_data: dict, dark: bool) -> None:
 
 def _draw_underwater(fig, dd_data: dict, dark: bool) -> None:
     fig.clear()
-    bg, fg, grid = (("#1e1e2e", "#cdd6f4", "#333355") if dark
-                    else ("#ffffff", "#2c3e50", "#e0e0e0"))
+    bg, fg, grid = theme.chart_colors(dark)
     ax = fig.add_subplot(111)
     _ax_style(ax, fig, bg, fg, grid)
     uw: pd.Series = dd_data.get("underwater", pd.Series(dtype=float))
@@ -600,8 +599,7 @@ def _draw_underwater(fig, dd_data: dict, dark: bool) -> None:
 def _draw_sector_bars(fig, stress_data: dict, currency_sym: str, dark: bool) -> None:
     """Horizontales Balkendiagramm: Aktueller Wert vs. Stresswert je Sektor."""
     fig.clear()
-    bg, fg, grid = (("#1e1e2e", "#cdd6f4", "#333355") if dark
-                    else ("#ffffff", "#2c3e50", "#e0e0e0"))
+    bg, fg, grid = theme.chart_colors(dark)
     rows = stress_data.get("rows", [])
     if not rows:
         return
@@ -669,8 +667,7 @@ def _draw_crisis_chart(fig, prices: pd.Series, scenario_id: str,
     """Bloomberg-Style Krisenperiodenchart. synthetic=True: Kurve aus Parametern, kein Echtdatensatz."""
     import matplotlib.dates as mdates
     fig.clear()
-    bg, fg, grid = (("#1e1e2e", "#cdd6f4", "#333355") if dark
-                    else ("#ffffff", "#2c3e50", "#e0e0e0"))
+    bg, fg, grid = theme.chart_colors(dark)
     ax = fig.add_subplot(111)
     _ax_style(ax, fig, bg, fg, grid)
 
@@ -686,7 +683,7 @@ def _draw_crisis_chart(fig, prices: pd.Series, scenario_id: str,
                     alpha=0.30, color="#e74c3c")
 
     # Marktlinie: bei synthetischer Kurve gestrichelt und gedämpfte Farbe
-    mkt_color = ("#7ecfef" if dark else "#4a8ab5") if synthetic else ("#4fc3f7" if dark else "#1565c0")
+    mkt_color = theme.color("crisis_line_synth" if synthetic else "crisis_line", dark)
     mkt_ls    = "--" if synthetic else "-"
     mkt_lbl   = TRK("chart_hist_index_sim") if synthetic else TRK("chart_hist_index")
     ax.plot(norm.index, norm.values, color=mkt_color, lw=1.8, ls=mkt_ls,
@@ -726,10 +723,10 @@ def _draw_crisis_chart(fig, prices: pd.Series, scenario_id: str,
     if synthetic:
         ax.text(0.98, 0.97, TRK("chart_synth_note"),
                 transform=ax.transAxes, fontsize=7.5,
-                color="#f39c12" if dark else "#8b6914",
+                color=theme.color("crisis_note_text", dark),
                 ha="right", va="top",
                 bbox=dict(boxstyle="round,pad=0.4",
-                          fc="#2a2000" if dark else "#fffbe6",
+                          fc=theme.color("crisis_note_bg", dark),
                           ec="#c8a800", alpha=0.88))
 
     if synthetic:
@@ -761,7 +758,7 @@ def show_komplex_dialog(parent,
         QStackedWidget, QDoubleSpinBox, QGroupBox, QMessageBox,
     )
     from PyQt6.QtCore import Qt, QThread, pyqtSignal
-    from PyQt6.QtGui import QPalette, QBrush, QColor, QFont, QFontDatabase
+    from PyQt6.QtGui import QBrush, QColor, QFont, QFontDatabase
     from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
     from matplotlib.figure import Figure
 
@@ -773,10 +770,10 @@ def show_komplex_dialog(parent,
     weights  = {s: v for s, v in symbols_values}
     pf_total = sum(weights.values())
 
-    _dm    = QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
+    _dm    = theme.is_dark()
     _red   = "#e74c3c"
     _green = "#27ae60"
-    _muted = "#aaa" if _dm else "#666"
+    _muted = theme.color("text_muted")
     sym_fmt = {"USD": "$", "EUR": "€", "CHF": "CHF ", "GBP": "£"}.get(currency, currency + " ")
 
     def _fv(v: float) -> str:
@@ -1141,7 +1138,7 @@ def show_komplex_dialog(parent,
     disc = QLabel(TRK("disclaimer")); disc.setWordWrap(True)
     disc.setStyleSheet(
         f"color:{_muted}; font-size:10px; font-style:italic; "
-        f"padding:4px 0; border-top:1px solid {'#444' if _dm else '#ddd'};"
+        f"padding:4px 0; border-top:1px solid {theme.color('separator')};"
     )
     outer.addWidget(disc)
 
@@ -1356,9 +1353,9 @@ def show_komplex_dialog(parent,
             ax7 = fig7.add_subplot(111)
             ax7.text(0.5, 0.5, TRK("chart_no_data"), transform=ax7.transAxes,
                      ha="center", va="center", fontsize=11,
-                     color="#888888" if not _dm else "#777777")
+                     color=theme.color("chart_empty_text", _dm))
             ax7.axis("off")
-            fig7.patch.set_facecolor("#1e1e1e" if _dm else "#ffffff")
+            fig7.patch.set_facecolor(theme.color("chart_empty_bg", _dm))
             cvs7.draw()
             return
         _draw_crisis_chart(fig7, prices, sc_id, _pf_spy_beta[0], _dm); cvs7.draw()

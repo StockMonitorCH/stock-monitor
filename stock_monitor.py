@@ -40,6 +40,7 @@ os.environ.setdefault("CURL_CA_BUNDLE", certifi.where())
 os.environ.setdefault("REQUESTS_CA_BUNDLE", certifi.where())
 
 import yfinance as yf
+import theme                          # zentrale Farben Hell-/Dunkelmodus
 from yf_quick import quick_info   # Ersatz für das veraltete Ticker.fast_info
 import pandas as pd
 from datetime import datetime, timedelta
@@ -124,6 +125,47 @@ from PyQt6.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout,
                              QStackedWidget)
 from PyQt6.QtCore import QTimer, Qt, pyqtSignal, QThread, QUrl, QDate, QEvent
 from PyQt6.QtGui import QFont, QIcon
+
+
+def _install_mac_emoji_font_fix():
+    """macOS: Emoji-Schrift nie als Hauptschrift verwenden, sondern nur für Emojis.
+
+    „Apple Color Emoji“ enthält eigene, sehr breite Ziffern und Leerzeichen. Als
+    Hauptschrift gesetzt erscheint normaler Text mit grossen Abständen („4 1 . 0“).
+    Viele Fenster setzen QFont("… Emoji", grösse) auf Buttons und Labels. Statt jede
+    Stelle einzeln anzupassen, wird hier zentral aus der Emoji-Schrift immer
+    [App-Schrift, Emoji-Schrift]. Gilt für alle Module, unabhängig vom Import.
+    Nur auf macOS aufrufen: Windows und Linux haben das Problem nicht.
+    """
+    emoji_fonts = ("Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji")
+    orig_init, orig_set_family = QFont.__init__, QFont.setFamily
+
+    def _families():
+        base = QApplication.font().family() if QApplication.instance() else "Arial"
+        return [base, "Apple Color Emoji"]
+
+    def _init(self, *args, **kwargs):
+        orig_init(self, *args, **kwargs)
+        fams = self.families()
+        if fams and fams[0] in emoji_fonts:
+            self.setFamilies(_families())
+
+    def _set_family(self, family):
+        if family in emoji_fonts:
+            self.setFamilies(_families())
+        else:
+            orig_set_family(self, family)
+
+    QFont.__init__  = _init
+    QFont.setFamily = _set_family
+
+
+if sys.platform == "darwin":
+    try:
+        _install_mac_emoji_font_fix()
+    except Exception as _e_font:
+        print(f"macOS-Schriftkorrektur nicht aktiv: {_e_font}", file=sys.stderr)
+
 try:
     from PyQt6.QtWebEngineWidgets import QWebEngineView
     from PyQt6.QtWebEngineCore import QWebEnginePage
@@ -1419,7 +1461,7 @@ class AnalysisWindow(QDialog):
         title.setFont(QFont("Arial", 11))
         layout.addWidget(title)
         self.status_label = QLabel("🔍 " + TR("status_finment_search"))
-        self.status_label.setStyleSheet("color: #555; font-size: 12px;")
+        self.status_label.setStyleSheet(f"color: {theme.color('text_hint')}; font-size: 12px;")
         layout.addWidget(self.status_label)
         layout.addStretch()
         btn_row = QHBoxLayout()
@@ -1677,7 +1719,7 @@ class AnalystInfoDialog(QDialog):
             label.setMinimumWidth(120)
             row_layout.addWidget(label)
             
-            pe_color = "green" if self.pe_ratio < 20 else "orange" if self.pe_ratio < 30 else "red"
+            pe_color = theme.color("gain_plain") if self.pe_ratio < 20 else "orange" if self.pe_ratio < 30 else theme.color("loss_plain")
             value = QLabel(f"<span style='color:{pe_color}'>{self.pe_ratio:.2f}</span>")
             value.setFont(QFont("Arial", 10))
             row_layout.addWidget(value)
@@ -1691,7 +1733,7 @@ class AnalystInfoDialog(QDialog):
             label.setFont(QFont("Arial", 10))
             label.setMinimumWidth(120)
             row_layout.addWidget(label)
-            value = QLabel(TR("lbl_na_negative_earnings"))
+            value = QLabel(theme.html(TR("lbl_na_negative_earnings")))
             value.setFont(QFont("Arial", 10))
             row_layout.addWidget(value)
             row_layout.addStretch()
@@ -1706,7 +1748,7 @@ class AnalystInfoDialog(QDialog):
             label.setMinimumWidth(120)
             row_layout.addWidget(label)
             
-            fpe_color = "green" if self.forward_pe < 20 else "orange" if self.forward_pe < 30 else "red"
+            fpe_color = theme.color("gain_plain") if self.forward_pe < 20 else "orange" if self.forward_pe < 30 else theme.color("loss_plain")
             value = QLabel(f"<span style='color:{fpe_color}'>{self.forward_pe:.2f}</span>")
             value.setFont(QFont("Arial", 10))
             row_layout.addWidget(value)
@@ -1791,11 +1833,9 @@ class AnalystInfoDialog(QDialog):
         layout.addSpacing(10)
         
         # AI-Einschätzung (Claude's Meinung)
-        from PyQt6.QtGui import QPalette as _QPalette_ai
-        _dm_ai = QApplication.palette().color(_QPalette_ai.ColorRole.Window).lightness() < 128
         ai_box = QFrame()
         ai_box.setFrameStyle(QFrame.Shape.Box)
-        _ai_bg = "#2a2a2a" if _dm_ai else "#f0f0f0"
+        _ai_bg = theme.color("analyst_box_bg")
         ai_box.setStyleSheet(f"background-color: {_ai_bg}; padding: 10px;")
         ai_layout = QVBoxLayout()
 
@@ -1810,7 +1850,7 @@ class AnalystInfoDialog(QDialog):
 
         ai_disclaimer = QLabel(f"<i>{TR('lbl_disclaimer')}</i>")
         ai_disclaimer.setFont(QFont("Arial", 8))
-        _disclaimer_color = "#aaaaaa" if _dm_ai else "#666666"
+        _disclaimer_color = theme.color("text_muted")
         ai_disclaimer.setStyleSheet(f"color: {_disclaimer_color};")
         ai_layout.addWidget(ai_disclaimer)
         
@@ -1899,8 +1939,6 @@ class AnalystInfoDialog(QDialog):
         h_dlg.move(screen.x() + (screen.width()  - hw) // 2,
                    screen.y() + (screen.height() - hh) // 2)
 
-        from PyQt6.QtGui import QPalette as _QPalette_dh
-        _dm_dh = QApplication.palette().color(_QPalette_dh.ColorRole.Window).lightness() < 128
 
         h_outer = QVBoxLayout(h_dlg)
         h_outer.setContentsMargins(14, 10, 14, 10)
@@ -2087,7 +2125,7 @@ class AnalystInfoDialog(QDialog):
 
         h_info = QLabel(TR("status_loading_div_data"))
         h_info.setWordWrap(True)
-        _dh_info_bg = "#0d2a3d" if _dm_dh else "#EBF5FB"
+        _dh_info_bg = theme.color("info_bg")
         h_info.setStyleSheet(f"background:{_dh_info_bg}; border-radius:8px; padding:10px 14px; font-size:11px;")
         h_outer.addWidget(h_info)
 
@@ -2461,12 +2499,10 @@ class CompanyInfoDialog(QDialog):
             layout.addSpacing(15)
             
             # Firmen-Basisdaten Box
-            from PyQt6.QtGui import QPalette as _QPalette_ci
-            _dm_ci = QApplication.palette().color(_QPalette_ci.ColorRole.Window).lightness() < 128
             basics_box = QFrame()
             basics_box.setFrameStyle(QFrame.Shape.Box)
-            _ci_bg = "#2a2a2a" if _dm_ci else "#f5f5f5"
-            _ci_border = "#555555" if _dm_ci else "#cccccc"
+            _ci_bg = theme.color("company_box_bg")
+            _ci_border = theme.color("company_box_border")
             basics_box.setStyleSheet(f"background-color: {_ci_bg}; border: 1px solid {_ci_border};")
             basics_layout = QVBoxLayout()
             basics_layout.setContentsMargins(15, 15, 15, 15)
@@ -2541,7 +2577,7 @@ class CompanyInfoDialog(QDialog):
                     profit_text = f"{currency_symbol}{profit / 1000000:.2f} Mio."
                 else:
                     profit_text = f"{currency_symbol}{profit:,.0f}".replace(',', "'")
-                profit_color = "green" if profit > 0 else "red"
+                profit_color = theme.color("gain_plain") if profit > 0 else theme.color("loss_plain")
                 data_items.append((f"💵 {TR('lbl_net_income')}:", f"<span style='color:{profit_color}'>{profit_text}</span>"))
             
             # Instanzvariablen für Export speichern
@@ -2574,7 +2610,7 @@ class CompanyInfoDialog(QDialog):
             if description:
                 desc_box = QFrame()
                 desc_box.setFrameStyle(QFrame.Shape.Box)
-                _desc_bg = "#2a2a2a" if _dm_ci else "#f9f9f9"
+                _desc_bg = theme.color("company_desc_bg")
                 desc_box.setStyleSheet(f"background-color: {_desc_bg}; border: 1px solid {_ci_border};")
                 desc_layout = QVBoxLayout()
                 desc_layout.setContentsMargins(10, 10, 10, 10)
@@ -3477,11 +3513,11 @@ class FinancialDataDialog(QDialog):
             }
 
             src_note = f"via Finnhub (Symbol: {fh_sym})"
-            html  = (f"<p style='color:#2980b9; font-size:10px;'>"
+            html  = (f"<p style='color:{theme.color('progress_text')}; font-size:10px;'>"
                      + TR("lbl_financials_hint", src=src_note))
             html += f"<h3>{title_map.get(statement, 'Kennzahlen')}</h3>"
             html += "<table border='1' style='border-collapse:collapse; width:60%;'>"
-            html += "<tr style='background:#e0e0e0;'><th>Kennzahl</th><th style='text-align:right'>Wert</th></tr>"
+            html += f"<tr style='background:{theme.color('html_header_bg')};'><th>Kennzahl</th><th style='text-align:right'>Wert</th></tr>"
 
             found_any = False
             for k in wanted:
@@ -3503,9 +3539,9 @@ class FinancialDataDialog(QDialog):
                         color = "#27ae60" if fv >= 0 else "#e74c3c"
                     else:
                         txt = f"{fv:.2f}"
-                        color = "#333"
+                        color = theme.color("text_table")
                 except Exception:
-                    txt = str(v); color = "#333"
+                    txt = str(v); color = theme.color("text_table")
                 html += (f"<tr><td style='padding:3px 8px; font-size:11px;'>{label}</td>"
                          f"<td style='text-align:right; padding:3px 8px; color:{color};'>{txt}</td></tr>")
 
@@ -3523,7 +3559,7 @@ class FinancialDataDialog(QDialog):
         html += "<table border='1' style='border-collapse: collapse; width: 100%;'>"
         
         # Header mit Datumsangaben
-        html += "<tr style='background-color: #e0e0e0;'><th>Position</th>"
+        html += f"<tr style='background-color: {theme.color('html_header_bg')};'><th>Position</th>"
         for col in df.columns:
             # Formatiere Datum
             date_str = col.strftime('%b %Y') if hasattr(col, 'strftime') else str(col)
@@ -3550,7 +3586,7 @@ class FinancialDataDialog(QDialog):
                         formatted = f"{val:,.0f}"
                     
                     # Farbe für positive/negative
-                    color = "green" if val >= 0 else "red"
+                    color = theme.color("gain_plain") if val >= 0 else theme.color("loss_plain")
                     html += f"<td style='color: {color};'>{formatted}</td>"
             
             html += "</tr>"
@@ -4383,11 +4419,11 @@ class CompareDialog(QDialog):
         """Aktualisiert das Label mit der Anzahl ausgewählter Aktien"""
         count = sum(1 for cb in self.chart_checkboxes if cb.isChecked())
         if count < 2:
-            self.selection_label.setText(TR("lbl_min_2_select"))
+            self.selection_label.setText(theme.html(TR("lbl_min_2_select")))
         elif count > 6:
-            self.selection_label.setText(TR("lbl_max_6_select"))
+            self.selection_label.setText(theme.html(TR("lbl_max_6_select")))
         else:
-            self.selection_label.setText(TR("lbl_n_stocks_selected", n=count))
+            self.selection_label.setText(theme.html(TR("lbl_n_stocks_selected", n=count)))
     
     def _export_pdf(self, path, data):
         from reportlab.lib.pagesizes import A4, landscape
@@ -4690,7 +4726,7 @@ class CompareDialog(QDialog):
                 
                 # Info-Label aktualisieren
                 final_perf = perf[-1]
-                color_text = "green" if final_perf >= 0 else "red"
+                color_text = theme.color("gain_plain") if final_perf >= 0 else theme.color("loss_plain")
                 sign = "+" if final_perf >= 0 else ""
                 
                 self.info_labels[idx].setText(
@@ -7170,7 +7206,7 @@ class StockChartWidget(QFrame):
             abs_change = current_price - start_price
             pct_change = (abs_change / start_price) * 100 if start_price != 0 else 0.0
 
-            color = "green" if abs_change >= 0 else "red"
+            color = theme.color("gain_plain") if abs_change >= 0 else theme.color("loss_plain")
             sign = "+" if abs_change >= 0 else ""
             name_display = f" ({self.company_name})" if self.company_name else ""
 
@@ -7187,7 +7223,7 @@ class StockChartWidget(QFrame):
             target_text = ""
             if target_price and target_price > 0:
                 target_diff = ((target_price - current_price) / current_price) * 100
-                target_color = "green" if target_diff > 0 else "red"
+                target_color = theme.color("gain_plain") if target_diff > 0 else theme.color("loss_plain")
                 target_sign = "+" if target_diff > 0 else ""
                 target_text = f" | {TR('lbl_target_bar')}: {currency_symbol}{target_price:.2f} <span style='color:{target_color}'>({target_sign}{target_diff:.1f}%)</span>"
 
@@ -7210,9 +7246,9 @@ class StockChartWidget(QFrame):
                 alpha_value = self.calculate_alpha(self.data)
                 if alpha_value is not None:
                     if alpha_value > 0.01:
-                        alpha_color, alpha_interpretation = "green", TR("alpha_chart_outperform")
+                        alpha_color, alpha_interpretation = theme.color("gain_plain"), TR("alpha_chart_outperform")
                     elif alpha_value < -0.01:
-                        alpha_color, alpha_interpretation = "red", TR("alpha_underperform")
+                        alpha_color, alpha_interpretation = theme.color("loss_plain"), TR("alpha_underperform")
                     else:
                         alpha_color, alpha_interpretation = "gray", TR("beta_neutral")
                     sign_a = "+" if alpha_value >= 0 else ""
@@ -7225,13 +7261,13 @@ class StockChartWidget(QFrame):
                 sharpe_value = self.calculate_sharpe(self.data)
                 if sharpe_value is not None:
                     if sharpe_value >= 1.0:
-                        sharpe_color, sharpe_interpretation = "green", TR("sharpe_good")
+                        sharpe_color, sharpe_interpretation = theme.color("gain_plain"), TR("sharpe_good")
                     elif sharpe_value >= 0.5:
                         sharpe_color, sharpe_interpretation = "orange", TR("sharpe_acceptable")
                     elif sharpe_value >= 0:
                         sharpe_color, sharpe_interpretation = "gray", TR("sharpe_weak")
                     else:
-                        sharpe_color, sharpe_interpretation = "red", TR("sharpe_negative")
+                        sharpe_color, sharpe_interpretation = theme.color("loss_plain"), TR("sharpe_negative")
                     sharpe_text = f" | <span style='color:{sharpe_color}'><b>S {sharpe_value:.2f}</b> ({sharpe_interpretation})</span>"
 
             # Sortino-Text
@@ -7240,15 +7276,15 @@ class StockChartWidget(QFrame):
                 sortino_value = self.calculate_sortino(self.data)
                 if sortino_value is not None:
                     if sortino_value >= 2.0:
-                        sortino_color, sortino_interpretation = "green", TR("sortino_excellent")
+                        sortino_color, sortino_interpretation = theme.color("gain_plain"), TR("sortino_excellent")
                     elif sortino_value >= 1.0:
-                        sortino_color, sortino_interpretation = "green", TR("sortino_good")
+                        sortino_color, sortino_interpretation = theme.color("gain_plain"), TR("sortino_good")
                     elif sortino_value >= 0.5:
                         sortino_color, sortino_interpretation = "orange", TR("sortino_acceptable")
                     elif sortino_value >= 0:
                         sortino_color, sortino_interpretation = "gray", TR("sortino_weak")
                     else:
-                        sortino_color, sortino_interpretation = "red", TR("sortino_negative")
+                        sortino_color, sortino_interpretation = theme.color("loss_plain"), TR("sortino_negative")
                     sortino_text = f" | <span style='color:{sortino_color}'><b>So {sortino_value:.2f}</b> ({sortino_interpretation})</span>"
 
             # Persönlicher G&V (nur wenn Chart aus Portfolio geöffnet wurde)
@@ -7265,7 +7301,7 @@ class StockChartWidget(QFrame):
                     _avg_disp_info = _avg_buy_info * _fx_info
                     _gnv_pct = (current_price - _avg_disp_info) / _avg_disp_info * 100
                     _gnv_sign = "+" if _gnv_pct >= 0 else ""
-                    _gnv_color = "#27ae60" if _gnv_pct >= 0 else "#c0392b"
+                    _gnv_color = "#27ae60" if _gnv_pct >= 0 else theme.color("loss")
                     personal_gnv_text = (
                         f" | {TR('lbl_avg_buy_short')}: {currency_symbol}{_avg_disp_info:.2f}"
                         f" | <span style='color:{_gnv_color}'><b>{TR('lbl_my_pnl')}: "
@@ -8763,7 +8799,7 @@ class StockChartWidget(QFrame):
         if not articles:
             lbl = QLabel(TR("msg_no_news"))
             lbl.setAlignment(_Qt.AlignmentFlag.AlignCenter)
-            lbl.setStyleSheet("color:#666; font-size:13px; padding:30px;")
+            lbl.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:13px; padding:30px;")
             lay.addWidget(lbl)
         else:
             scroll = QScrollArea()
@@ -9067,7 +9103,7 @@ class PortfolioPasswordDialog(QDialog):
             title = QLabel(TR("lbl_pw_for_portfolio", name=portfolio_name))
             title.setAlignment(Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(title)
-            hint = QLabel(TR("lbl_password_hint_smpf"))
+            hint = QLabel(theme.html(TR("lbl_password_hint_smpf")))
             hint.setWordWrap(True)
             hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(hint)
@@ -9166,7 +9202,7 @@ class PortfolioPasswordDialog(QDialog):
 
         lbl = QLabel("")
         lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        lbl.setStyleSheet("font-size:11px; color:#555;")
+        lbl.setStyleSheet(f"font-size:11px; color:{theme.color('text_hint')};")
         layout.addWidget(lbl)
         return bar, lbl
 
@@ -9955,7 +9991,7 @@ class PortfolioDialog(QMainWindow):
 
         title_lbl = QLabel(TR("lbl_demo_disclaimer_title"))
         title_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title_lbl.setStyleSheet("font-size: 15px; font-weight: bold; color: #b71c1c;")
+        title_lbl.setStyleSheet(f"font-size: 15px; font-weight: bold; color: {theme.color('alert_title')};")
         title_lbl.setWordWrap(True)
         lay.addWidget(title_lbl)
 
@@ -10500,8 +10536,6 @@ class PortfolioDialog(QMainWindow):
         Enthält die Datei Verkäufe ohne zugehörigen Kauf (nur Teilzeitraum),
         wird gewarnt und „Zusammenführen“ vorgeschlagen.
         Rückgabe: 'replace', 'merge' oder None (Abbruch)."""
-        from PyQt6.QtGui import QPalette as _QP
-        dark = QApplication.palette().color(_QP.ColorRole.Window).lightness() < 128
         n_exist_sym = len(self.portfolio_data)
         n_exist_pos = sum(len(v) for v in self.portfolio_data.values())
         dlg = QDialog(parent)
@@ -10515,9 +10549,8 @@ class PortfolioDialog(QMainWindow):
             warn = QLabel(TR("lbl_import_partial_warn", n=len(orphans), syms=names))
             warn.setWordWrap(True)
             warn.setStyleSheet(
-                "background:#3a2a10; color:#f5d08a; border:1px solid #8a6420; border-radius:4px; padding:8px;"
-                if dark else
-                "background:#fff4e0; color:#7a4a00; border:1px solid #f0b060; border-radius:4px; padding:8px;")
+                f"background:{theme.color('merge_warn_bg')}; color:{theme.color('merge_warn_text')}; "
+                f"border:1px solid {theme.color('merge_warn_border')}; border-radius:4px; padding:8px;")
             lay.addWidget(warn)
         lay.addWidget(QLabel(TR("lbl_import_mode_question")))
         b_rep  = QPushButton(TR("btn_import_replace", source=source))
@@ -10855,7 +10888,7 @@ class PortfolioDialog(QMainWindow):
         # Header
         hdr = QLabel(TR("lbl_protected_hdr") if smpf_entries
                      else TR("lbl_json_portfolios_hdr"))
-        hdr.setStyleSheet("color:#2980b9; padding:4px;")
+        hdr.setStyleSheet(f"color:{theme.color('progress_text')}; padding:4px;")
         dlg_layout.addWidget(hdr)
 
         list_widget = QListWidget()
@@ -11352,10 +11385,8 @@ class PortfolioDialog(QMainWindow):
         if not _DB_IMPORT_OK or not CRYPTO_AVAILABLE:
             layout.addWidget(QLabel(TR("lbl_encrypt_unavailable")))
         else:
-            from PyQt6.QtGui import QPalette as _QPalette_db
-            _dm_db = QApplication.palette().color(_QPalette_db.ColorRole.Window).lightness() < 128
             entries = _pdb.list_portfolios()
-            _sm_clr = "#aaa" if _dm_db else "#666"
+            _sm_clr = theme.color("text_muted")
             _ef = "font-family: 'Noto Color Emoji', 'Segoe UI Emoji', 'Apple Color Emoji';"
             stats_txt = (
                 TR("lbl_encrypted_portfolios")
@@ -11367,8 +11398,8 @@ class PortfolioDialog(QMainWindow):
             lbl = QLabel(stats_txt)
             lbl.setWordWrap(True)
             lbl.setStyleSheet(
-                "background:#1a2f1a; color:#cdd6f4; padding:10px; border-radius:4px;" if _dm_db
-                else "background:#eafaf1; padding:10px; border-radius:4px;")
+                f"background:{theme.color('db_info_bg')}; padding:10px; border-radius:4px;"
+                + ("color:#cdd6f4;" if theme.is_dark() else ""))
             layout.addWidget(lbl)
 
             if entries:
@@ -11758,7 +11789,7 @@ class PortfolioDialog(QMainWindow):
         # Portfolio-Name Anzeige
         self._portfolio_name_label = QLabel(TR("lbl_not_saved"))
         self._portfolio_name_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._portfolio_name_label.setStyleSheet("color: #2980b9; font-size: 11px;")
+        self._portfolio_name_label.setStyleSheet(f"color: {theme.color('progress_text')}; font-size: 11px;")
         self._setup_name_label(self._portfolio_name_label)
         layout.addWidget(self._portfolio_name_label)
 
@@ -11770,11 +11801,9 @@ class PortfolioDialog(QMainWindow):
         layout.addSpacing(6)
 
         # Eingabe-Bereich
-        from PyQt6.QtGui import QPalette as _QPalette_adm
-        _dm_adm = QApplication.palette().color(_QPalette_adm.ColorRole.Window).lightness() < 128
         input_frame = QFrame()
         input_frame.setFrameStyle(QFrame.Shape.Box)
-        _adm_input_bg = "#0d1f30" if _dm_adm else "#f0f8ff"
+        _adm_input_bg = theme.color("admin_input_bg")
         input_frame.setStyleSheet(f"background-color: {_adm_input_bg}; border: 1px solid #3498db;")
         input_layout = QHBoxLayout(input_frame)
 
@@ -12319,8 +12348,6 @@ class PortfolioDialog(QMainWindow):
             return
 
         # Vorschau-Dialog anzeigen
-        from PyQt6.QtGui import QPalette as _QPalette_sq
-        _dm_sq = QApplication.palette().color(_QPalette_sq.ColorRole.Window).lightness() < 128
 
         preview_dialog = QDialog(self)
         preview_dialog.setWindowTitle(TR("title_swissquote_import"))
@@ -12328,7 +12355,7 @@ class PortfolioDialog(QMainWindow):
         dlg_layout = QVBoxLayout(preview_dialog)
 
         crypto_count = sum(1 for r in kauf_rows + verkauf_rows if r['symbol'].endswith('-USD'))
-        crypto_hint = f"<br><small style='color:#2980b9'>{TR('lbl_crypto_positions_detected', n=crypto_count)}</small>" if crypto_count else ""
+        crypto_hint = f"<br><small style='color:{theme.color('progress_text')}'>{TR('lbl_crypto_positions_detected', n=crypto_count)}</small>" if crypto_count else ""
         dlg_layout.addWidget(QLabel(TR("lbl_swissquote_import_h3") +
                                     TR("lbl_import_found_tx", buys=len(kauf_rows), sells=len(verkauf_rows)) + crypto_hint))
 
@@ -12360,10 +12387,7 @@ class PortfolioDialog(QMainWindow):
         all_rows = sorted(kauf_rows + verkauf_rows, key=lambda x: x['date'], reverse=True)
         for idx2, row in enumerate(all_rows):
             r_widget = QWidget()
-            if _dm_sq:
-                bg = "#1e2535" if idx2 % 2 == 0 else "#161d2b"
-            else:
-                bg = "#f9f9f9" if idx2 % 2 == 0 else "white"
+            bg = theme.row_bg(idx2, "row_import")
             r_widget.setStyleSheet(f"background-color: {bg};")
             r_layout = QHBoxLayout(r_widget)
             r_layout.setContentsMargins(4, 2, 4, 2)
@@ -12388,16 +12412,15 @@ class PortfolioDialog(QMainWindow):
             tbl_layout.addWidget(r_widget)
 
         tbl_layout.addStretch()
-        if _dm_sq:
-            tbl_widget.setStyleSheet("background: #161d2b;")
+        if theme.is_dark():
+            tbl_widget.setStyleSheet(f"background: {theme.color('row_import_odd')};")
         scroll.setWidget(tbl_widget)
         dlg_layout.addWidget(scroll)
 
         # Optionen
         opt_frame = QFrame()
         opt_frame.setStyleSheet(
-            "background-color: #0d2030; border: 1px solid #1a4060;" if _dm_sq
-            else "background-color: #eaf4fb; border: 1px solid #aed6f1;")
+            f"background-color: {theme.color('import_opt_bg')}; border: 1px solid {theme.color('import_opt_border')};")
         opt_layout = QVBoxLayout(opt_frame)
         opt_layout.addWidget(QLabel("<b>Import-Optionen:</b>"))
 
@@ -12409,7 +12432,7 @@ class PortfolioDialog(QMainWindow):
         chk_skip_existing.setChecked(True)
         chk_yahoo_price = QCheckBox(TR("chk_swissquote_yahoo_price"))
         chk_yahoo_price.setChecked(True)
-        chk_yahoo_price.setStyleSheet("color: #a8d8a8; font-weight: normal;" if _dm_sq else "color: #155724; font-weight: normal;")
+        chk_yahoo_price.setStyleSheet(f"color: {theme.color('import_hint')}; font-weight: normal;")
 
         chk_amounts = QCheckBox(TR("chk_import_amounts"))
         chk_amounts.setChecked(True)
@@ -12450,14 +12473,14 @@ class PortfolioDialog(QMainWindow):
             if _big:
                 _stk_warn = QLabel(TR("lbl_staking_big_warn", items=", ".join(_big[:5])))
                 _stk_warn.setWordWrap(True)
-                _stk_warn.setStyleSheet("color: #f0b429;" if _dm_sq else "color: #b9770e;")
+                _stk_warn.setStyleSheet(f"color: {theme.color('warn_text')};")
                 opt_layout.addWidget(_stk_warn)
         dlg_layout.addWidget(opt_frame)
 
         # Progress-Anzeige für den Import
         progress_label = QLabel("")
         progress_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        progress_label.setStyleSheet("color: #74b9ff; font-style: italic;" if _dm_sq else "color: #2980b9; font-style: italic;")
+        progress_label.setStyleSheet(f"color: {theme.color('progress_text')}; font-style: italic;")
         dlg_layout.addWidget(progress_label)
 
         # Buttons
@@ -13068,8 +13091,7 @@ class PortfolioDialog(QMainWindow):
 
         # ── 7. Mapping-Dialog (wenn kein Profil erkannt) ──────────────────────
         # Auch wenn Profil erkannt: zeige dem User was erkannt wurde (lesbare Zusammenfassung)
-        from PyQt6.QtGui import QPalette as _QPalette_gm
-        _dm_gm = QApplication.palette().color(_QPalette_gm.ColorRole.Window).lightness() < 128
+        _dm_gm = theme.is_dark()
 
         mapping_dialog = QDialog(self)
         mapping_dialog.setWindowTitle(TR("title_csv_mapping"))
@@ -13090,8 +13112,7 @@ class PortfolioDialog(QMainWindow):
         # Vorschau: erste 3 Datenzeilen als Tabelle
         prev_frame = QFrame()
         prev_frame.setStyleSheet(
-            "background:#1e2535; border:1px solid #2a3a50; border-radius:4px;" if _dm_gm
-            else "background:#f8f9fa; border:1px solid #dee2e6; border-radius:4px;")
+            f"background:{theme.color('summary_bg')}; border:1px solid {theme.color('summary_border')}; border-radius:4px;")
         prev_vlayout = QVBoxLayout(prev_frame)
         prev_vlayout.addWidget(QLabel(TR("lbl_file_preview")))
 
@@ -13117,8 +13138,7 @@ class PortfolioDialog(QMainWindow):
         # Spalten-Mapping
         mapping_frame = QFrame()
         mapping_frame.setStyleSheet(
-            "background:#0d2030; border:1px solid #1a4060; border-radius:4px;" if _dm_gm
-            else "background:#eaf4fb; border:1px solid #aed6f1; border-radius:4px;")
+            f"background:{theme.color('import_opt_bg')}; border:1px solid {theme.color('import_opt_border')}; border-radius:4px;")
         map_layout = QVBoxLayout(mapping_frame)
         map_layout.addWidget(QLabel(TR("lbl_column_mapping")))
 
@@ -13178,12 +13198,12 @@ class PortfolioDialog(QMainWindow):
                     auto_idx = idx + 1
             combo.setCurrentIndex(auto_idx)
             row_h.addWidget(combo)
-            hint_lbl = QLabel(f"<small style='color:{'#aaa' if _dm_gm else '#7f8c8d'}'>{hint}</small>")
+            hint_lbl = QLabel(f"<small style='color:{theme.color('text_hint_soft')}'>{hint}</small>")
             row_h.addWidget(hint_lbl)
             row_h.addStretch()
             return row_w, combo
 
-        map_layout.addWidget(QLabel(f"<small style='color:{'#aaa' if _dm_gm else '#555'}'>{TR('lbl_required_fields_hint')}</small>"))
+        map_layout.addWidget(QLabel(f"<small style='color:{theme.color('text_hint')}'>{TR('lbl_required_fields_hint')}</small>"))
 
         row_sym,    cmb_sym    = make_row(TR("lbl_csv_col_symbol"),  TR("ph_csv_symbol"),  'col_symbol',  'symbol')
         row_date,   cmb_date   = make_row(TR("lbl_csv_col_date"),    TR("ph_csv_date"),    'col_date',    'datum')
@@ -13202,11 +13222,11 @@ class PortfolioDialog(QMainWindow):
         # Typ-Schlüsselwörter
         kw_frame = QFrame()
         kw_frame.setStyleSheet(
-            "background:#2a2010; border:1px solid #5a4020; border-radius:3px; margin:2px;" if _dm_gm
-            else "background:#fff8e1; border:1px solid #f0d080; border-radius:3px; margin:2px;")
+            f"background:{theme.color('import_warn_bg')}; border:1px solid {theme.color('import_warn_border')}; "
+            f"border-radius:3px; margin:2px;")
         kw_layout = QVBoxLayout(kw_frame)
         kw_layout.addWidget(QLabel(TR("lbl_tx_keywords")
-                                   + f"<small style='color:{'#aaa' if _dm_gm else '#7f8c8d'}'>(kommagetrennt, Gross-/Kleinschreibung egal)</small>"))
+                                   + f"<small style='color:{theme.color('text_hint_soft')}'>(kommagetrennt, Gross-/Kleinschreibung egal)</small>"))
         from PyQt6.QtWidgets import QLineEdit
         kw_h = QHBoxLayout()
         kw_h.addWidget(QLabel(TR("lbl_kauf")))
@@ -13540,8 +13560,8 @@ class PortfolioDialog(QMainWindow):
             for ut in unknown_types:
                 row_w2 = QWidget()
                 row_h2 = QHBoxLayout(row_w2)
-                _ub = "#313244" if _dm_gm else "#f0f0f0"
-                _uc = "#cdd6f4" if _dm_gm else "#333"
+                _ub = theme.color("code_bg")
+                _uc = theme.color("code_text")
                 lbl2 = QLabel(f"<code style='background:{_ub}; color:{_uc}; padding:2px 6px'>{ut}</code>")
                 lbl2.setMinimumWidth(200)
                 row_h2.addWidget(lbl2)
@@ -13591,8 +13611,6 @@ class PortfolioDialog(QMainWindow):
             return
 
         # ── 10. Vorschau-Dialog ───────────────────────────────────────────────
-        from PyQt6.QtGui import QPalette as _QPalette_gc
-        _dm_gc = QApplication.palette().color(_QPalette_gc.ColorRole.Window).lightness() < 128
 
         prev_dlg = QDialog(self)
         prev_dlg.setWindowTitle(TR("title_csv_preview"))
@@ -13602,12 +13620,12 @@ class PortfolioDialog(QMainWindow):
         bank_name = matched_profile['name'] if matched_profile else "Unbekannte Bank"
         split_div_hint = ""
         if split_rows:
-            split_div_hint += "<br>" + TR("lbl_csv_splits_found", n=len(split_rows))
+            split_div_hint += "<br>" + theme.html(TR("lbl_csv_splits_found", n=len(split_rows)))
         if div_rows:
             split_div_hint += "<br>" + TR("lbl_csv_div_found", n=len(div_rows))
         prev_dlg_layout.addWidget(QLabel(
             TR("lbl_generic_csv_import_h3") +
-            TR("lbl_csv_transactions_found", total=total_found, buys=len(kauf_rows), sells=len(verkauf_rows)) +
+            theme.html(TR("lbl_csv_transactions_found", total=total_found, buys=len(kauf_rows), sells=len(verkauf_rows))) +
             split_div_hint + "<br>" +
             TR("lbl_csv_bank_format", bank=bank_name)
         ))
@@ -13622,8 +13640,7 @@ class PortfolioDialog(QMainWindow):
         if isin_rows:
             isin_warn = QLabel(TR("lbl_isin_warning", n=len(isin_rows)))
             isin_warn.setStyleSheet(
-                "color: #e67e22; background:#2a2010; padding:4px; border-radius:3px;" if _dm_gc
-                else "color: #e67e22; background:#fff8e1; padding:4px; border-radius:3px;")
+                f"color: #e67e22; background:{theme.color('import_warn_bg')}; padding:4px; border-radius:3px;")
             isin_warn.setWordWrap(True)
             prev_dlg_layout.addWidget(isin_warn)
 
@@ -13633,8 +13650,8 @@ class PortfolioDialog(QMainWindow):
         tbl2_widget = QWidget()
         tbl2_layout = QVBoxLayout(tbl2_widget)
         tbl2_layout.setSpacing(1)
-        if _dm_gc:
-            tbl2_widget.setStyleSheet("background: #161d2b;")
+        if theme.is_dark():
+            tbl2_widget.setStyleSheet(f"background: {theme.color('row_import_odd')};")
 
         hdr2 = QWidget()
         hdr2.setStyleSheet("background-color: #2c3e50; color: white;")
@@ -13652,10 +13669,7 @@ class PortfolioDialog(QMainWindow):
                            key=lambda x: x['date'], reverse=True)
         for idx3, row in enumerate(all_rows2):
             rw = QWidget()
-            if _dm_gc:
-                bg = "#1e2535" if idx3 % 2 == 0 else "#161d2b"
-            else:
-                bg = "#f9f9f9" if idx3 % 2 == 0 else "white"
+            bg = theme.row_bg(idx3, "row_import")
             rw.setStyleSheet(f"background-color: {bg};")
             rl = QHBoxLayout(rw)
             rl.setContentsMargins(4, 2, 4, 2)
@@ -13690,8 +13704,7 @@ class PortfolioDialog(QMainWindow):
         # Import-Optionen
         opt2_frame = QFrame()
         opt2_frame.setStyleSheet(
-            "background-color: #0d2030; border: 1px solid #1a4060;" if _dm_gc
-            else "background-color: #eaf4fb; border: 1px solid #aed6f1;")
+            f"background-color: {theme.color('import_opt_bg')}; border: 1px solid {theme.color('import_opt_border')};")
         opt2_layout = QVBoxLayout(opt2_frame)
         opt2_layout.addWidget(QLabel("<b>Import-Optionen:</b>"))
         chk2_kauf    = QCheckBox(TR("lbl_import_buy_chk", n=len(kauf_rows)))
@@ -13715,7 +13728,7 @@ class PortfolioDialog(QMainWindow):
 
         prog2_lbl = QLabel("")
         prog2_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        prog2_lbl.setStyleSheet("color: #74b9ff; font-style: italic;" if _dm_gc else "color: #2980b9; font-style: italic;")
+        prog2_lbl.setStyleSheet(f"color: {theme.color('progress_text')}; font-style: italic;")
         prev_dlg_layout.addWidget(prog2_lbl)
 
         btn_row2 = QHBoxLayout()
@@ -14007,13 +14020,24 @@ class PortfolioDialog(QMainWindow):
 
         # Bildschirmgrösse ermitteln für adaptive Button-Beschriftungen
         _ov_screen = QApplication.primaryScreen().geometry()
-        _ov_is_fullhd = _ov_screen.width() <= 1920
+        # Logische Breite: 4K mit 150 % = 2560, mit 175 % = 2194, WQHD mit 125 % = 2048.
+        #   < 2400       Full-HD-Layout: zwei Zeilen, kurze Beschriftungen
+        #   2400 – 2999  mittleres Layout: zwei Zeilen, volle Beschriftungen
+        #   ab 3000      4K-Layout (Zeile 1 braucht ca. 2950 px)
+        _ov_is_fullhd = _ov_screen.width() < 2400
+        _ov_is_mid    = 2400 <= _ov_screen.width() < 3000
+        _ov_two_rows  = _ov_is_fullhd or _ov_is_mid
+        # Obere Leiste und Branchen-Spalte: kompakt nur bis 1920 px
+        _ov_compact   = _ov_screen.width() <= 1920
+        # Full HD mit Skalierung (125 % = 1536, 150 % = 1280) und kleine Laptops:
+        #   < 1600  Buttons nur so breit wie nötig, schmale Branchen-Spalte
+        #   < 1480  zusätzlich drei Button-Zeilen und schmalere Tabellenspalten
+        _ov_narrow    = _ov_screen.width() < 1600
+        _ov_tiny      = _ov_screen.width() < 1480
         # Kurzer Portfolio-Status („🔒 Entsperren“) unterhalb 4K (Full HD, QHD 2560)
         self._ov_name_compact = _ov_screen.width() < 3000
 
         # Dark-Mode-Erkennung für das Übersichts-Widget
-        from PyQt6.QtGui import QPalette as _QPalette_ov
-        _dm_ov = QApplication.palette().color(_QPalette_ov.ColorRole.Window).lightness() < 128
 
         # ── Administration-Zeile ─────────────────────────────────────────────
         from PyQt6.QtGui import QFontDatabase as _QFDB_ov
@@ -14036,7 +14060,7 @@ class PortfolioDialog(QMainWindow):
             if _ov_emoji_font:
                 btn.setFont(_ov_emoji_font)
             btn.setMinimumHeight(30)
-            if min_width:
+            if min_width and not _ov_narrow:
                 if _ov_is_fullhd:
                     btn.setMinimumWidth(min_width)
                     btn.setMaximumWidth(int(min_width * 1.8))
@@ -14045,13 +14069,20 @@ class PortfolioDialog(QMainWindow):
             btn.setStyleSheet("padding: 2px 10px;")
             return btn
 
-        # Full HD: 2 unabhängige HBoxLayouts (Zeile 1 + Zeile 2) | 4K: 1 HBoxLayout
-        if _ov_is_fullhd:
+        # Full HD / mittel: 2 unabhängige HBoxLayouts (Zeile 1 + Zeile 2) | 4K: 1 HBoxLayout
+        if _ov_two_rows:
             _btn_top = QHBoxLayout(); _btn_top.setSpacing(4); _btn_top.setContentsMargins(0,0,0,0)
             _btn_bot = QHBoxLayout(); _btn_bot.setSpacing(4); _btn_bot.setContentsMargins(0,0,0,0)
+            # Dritte Zeile nur bei sehr schmalen Bildschirmen (_ov_tiny)
+            _btn_3   = QHBoxLayout(); _btn_3.setSpacing(4); _btn_3.setContentsMargins(0,0,0,0)
+            # Mittel: Administration/Akt. stehen links für sich, beide Zeilen mit den
+            # Analyse-Werkzeugen beginnen rechts davon auf gleicher Höhe (Raster unten)
+            _btn_left = QHBoxLayout(); _btn_left.setSpacing(4); _btn_left.setContentsMargins(0,0,0,0)
             def _add_btn(btn, row=1):
-                if row == 1: _btn_top.addWidget(btn)
-                else:        _btn_bot.addWidget(btn)
+                if row == 0:   _btn_left.addWidget(btn)
+                elif row == 1: _btn_top.addWidget(btn)
+                elif row == 3: _btn_3.addWidget(btn)
+                else:          _btn_bot.addWidget(btn)
             def _add_stretch(row=1):
                 if row == 1: _btn_top.addStretch()
                 else:        _btn_bot.addStretch()
@@ -14074,7 +14105,7 @@ class PortfolioDialog(QMainWindow):
             self._fit_admin_window()
             self.show(); self.raise_(); self.activateWindow()
         admin_btn.clicked.connect(open_admin)
-        _add_btn(admin_btn, 1)
+        _add_btn(admin_btn, 0 if _ov_is_mid else 1)
 
         refresh_ov_btn = _make_ov_btn(TR("btn_ov_refresh"), TR("tip_ov_refresh"), 80)
         def do_refresh_overview():
@@ -14130,10 +14161,10 @@ class PortfolioDialog(QMainWindow):
 
             self._master_load()
         refresh_ov_btn.clicked.connect(do_refresh_overview)
-        _add_btn(refresh_ov_btn, 1)
+        _add_btn(refresh_ov_btn, 0 if _ov_is_mid else 1)
 
         if not _ov_is_fullhd:
-            admin_row.addWidget(QLabel("  |  "))
+            _add_btn(QLabel("  |  "), 0 if _ov_is_mid else 1)
 
         perf_chart_btn = _make_ov_btn(
             TR("btn_ov_perf_hd") if _ov_is_fullhd else TR("btn_ov_perf_4k"),
@@ -14188,22 +14219,22 @@ class PortfolioDialog(QMainWindow):
             TR("tip_ov_dividends"), 130)
         # Full HD: Zeile 1 (nach Branchen); 4K: Zeile 2
         div_btn.clicked.connect(self.show_dividend_chart)
-        _add_btn(div_btn, 1 if _ov_is_fullhd else 2)
+        _add_btn(div_btn, 1 if _ov_is_fullhd and not _ov_tiny else 2)
 
         # Konto (Ansicht „Alles“: Käufe/Verkäufe, Kontobewegungen, realisierte Gewinne)
-        # Full HD: Zeile 1 direkt neben „Dividenden“; 4K: Zeile 2 genau unter
-        # „Dividenden“ (siehe _tax_row_4k)
+        # Full HD: Zeile 1, mittel: Zeile 2, jeweils direkt neben „Dividenden“;
+        # 4K: Zeile 2 genau unter „Dividenden“ (siehe _tax_row_4k)
         konto_btn = _make_ov_btn(TR("btn_ov_account"), TR("tip_ov_account"), 130)
         konto_btn.clicked.connect(lambda: self.open_account_dialog(self, view="all"))
-        if _ov_is_fullhd:
-            _add_btn(konto_btn, 1)
+        if _ov_two_rows:
+            _add_btn(konto_btn, 1 if _ov_is_fullhd and not _ov_tiny else 2)
 
         pf_bewertung_btn = _make_ov_btn(
             TR("btn_ov_pf_bewertung_hd") if _ov_is_fullhd else TR("btn_ov_pf_bewertung"),
             TR("tip_ov_pf_bewertung"),
             90 if _ov_is_fullhd else 130)
         pf_bewertung_btn.clicked.connect(self.show_portfolio_assessment)
-        if _ov_is_fullhd:
+        if _ov_two_rows:
             _add_stretch(1)  # Stretch vor Export (Zeile 1)
         # 4K: wird weiter unten in _tax_row_4k vor Indizes platziert
 
@@ -14251,8 +14282,8 @@ class PortfolioDialog(QMainWindow):
         tax_btn_ov = _make_ov_btn(TR("btn_taxes"), TR("tip_taxes_ov"), 115)
         tax_btn_ov.setStyleSheet("padding: 2px 10px;")
         # Schmales Leerzeichen vorne für optische Zentrierung (Text kürzer als Schliessen)
-        # Full HD: ohne Füll-Leerzeichen, der Platz fehlt sonst den anderen Buttons
-        tax_btn_ov.setText(TR("btn_taxes").strip() if _ov_is_fullhd
+        # Full HD / mittel: ohne Füll-Leerzeichen, der Platz fehlt sonst den anderen Buttons
+        tax_btn_ov.setText(TR("btn_taxes").strip() if _ov_two_rows
                            else "\u2004\u2004\u2004" + tax_btn_ov.text())
         _tax_btn_ref = [tax_btn_ov]
         tax_btn_ov.clicked.connect(_make_tax_popup(_tax_btn_ref))
@@ -14277,24 +14308,26 @@ class PortfolioDialog(QMainWindow):
             # Full HD: Zeile 2 direkt nach „Sharpe“ (Platz in Zeile 1 für „💰 Konto“;
             # Zeile 1 muss auch bei 125 % Skalierung in ca. 1536 px passen)
             _btn_bot.insertWidget(_btn_bot.indexOf(sharpe_btn) + 1, korr_btn)
+        elif _ov_is_mid:
+            _add_btn(korr_btn, 2)
 
         notes_ov_btn = _make_ov_btn(
             TR("btn_ov_notes"),
             TR("tip_ov_notes"), 110)
         notes_ov_btn.clicked.connect(self.show_portfolio_notes)
-        if _ov_is_fullhd:
-            _add_btn(notes_ov_btn, 2)
-            _add_btn(tax_btn_ov, 2)
+        if _ov_two_rows:
+            _add_btn(notes_ov_btn, 3 if _ov_tiny else 2)
+            _add_btn(tax_btn_ov, 3 if _ov_tiny else 2)
         # 4K: wird weiter unten in _tax_row_4k links neben PF-Bewertung platziert
 
         indices_btn = _make_ov_btn(
             TR("btn_ov_indices"),
             TR("tip_ov_indices"), 105)
         indices_btn.clicked.connect(self.show_indices_comparison)
-        if _ov_is_fullhd:
-            _add_btn(indices_btn, 2)
+        if _ov_two_rows:
+            _add_btn(indices_btn, 3 if _ov_tiny else 2)
             pf_bewertung_btn.setStyleSheet("padding: 2px 10px;")
-            _add_btn(pf_bewertung_btn, 2)
+            _add_btn(pf_bewertung_btn, 3 if _ov_tiny else 2)
         # 4K: wird unten in _tax_row_4k neben Steuern platziert
 
 
@@ -14465,7 +14498,7 @@ class PortfolioDialog(QMainWindow):
                     label,
                     f"Inv: {cur_sym} {_fmt(c * fx, 0)}",
                     f"Akt: {cur_sym} {_fmt(v * fx, 0)}",
-                    f"G&V: {sgn}{cur_sym} {_fmt(abs(p * fx), 0)} ({sgn}{pct:.1f}%)",
+                    f"G&V: {'+' if p >= 0 else '-'}{cur_sym} {_fmt(abs(p * fx), 0)} ({sgn}{pct:.1f}%)",
                 )
 
             rows.append(_line(f"Total ({cur})", tv, tc, tp, tpct))
@@ -14521,7 +14554,7 @@ class PortfolioDialog(QMainWindow):
 
         # Exportieren
         ov_export_btn = self._make_export_btn(_get_overview_export_data, TR("lbl_portfolio_overview_title"))
-        if _ov_is_fullhd:
+        if _ov_two_rows:
             ov_export_btn.setMinimumHeight(30)
             ov_export_btn.setStyleSheet("padding:2px 12px;")
             if _ov_emoji_font:
@@ -14552,6 +14585,8 @@ class PortfolioDialog(QMainWindow):
                 if hasattr(self,'_ov_build_rows'): self._ov_build_rows()
                 if hasattr(self,'_ov_sum_label'): self._ov_sum_label.setText("Portfolio ist leer.")
         clear_all_btn.clicked.connect(do_clear_all)
+        if _ov_is_mid:
+            _add_stretch(2)  # API-Key / Alle entfernen rechts, unter Hilfe / Schliessen
         _add_spacing(10, 2)
 
         # API-Key Button
@@ -14565,9 +14600,9 @@ class PortfolioDialog(QMainWindow):
         apikey_btn_ov.clicked.connect(_show_settings_from_overview)
         if _ov_is_fullhd:
             apikey_btn_ov.setStyleSheet("padding: 2px 10px;")
-            _add_btn(apikey_btn_ov, 2)
+            _add_btn(apikey_btn_ov, 3 if _ov_tiny else 2)
             clear_all_btn.setStyleSheet("padding: 2px 10px;")
-            _add_btn(clear_all_btn, 2)
+            _add_btn(clear_all_btn, 3 if _ov_tiny else 2)
         else:
             _add_btn(apikey_btn_ov, 2)
             _add_btn(clear_all_btn, 2)
@@ -14580,8 +14615,8 @@ class PortfolioDialog(QMainWindow):
                 main_app = main_app.parent() if hasattr(main_app,'parent') else None
             if main_app: main_app.show_help()
         help_btn2.clicked.connect(_show_help_from_overview)
-        _add_btn(help_btn2, 1 if _ov_is_fullhd else 2)
-        _add_spacing(6, 1 if _ov_is_fullhd else 2)
+        _add_btn(help_btn2, 1 if _ov_two_rows else 2)
+        _add_spacing(6, 1 if _ov_two_rows else 2)
 
         def _close_overview_top():
             main_win = self.parent()
@@ -14594,18 +14629,33 @@ class PortfolioDialog(QMainWindow):
         close_btn_top.clicked.connect(_close_overview_top)
         # 4K: Steuern und Schliessen auf gleiche Breite bringen
         def _sync_ov_btn_width():
-            if not _ov_is_fullhd:
+            if not _ov_two_rows:
                 _w = close_btn_top.width()
                 if _w > 0:
                     tax_btn_ov.setFixedWidth(_w)
                     close_btn_top.setFixedWidth(_w)
         QTimer.singleShot(50, _sync_ov_btn_width)
-        _add_btn(close_btn_top, 1 if _ov_is_fullhd else 2)
+        _add_btn(close_btn_top, 1 if _ov_two_rows else 2)
 
-        if _ov_is_fullhd:
-            _btn_bot.addStretch()
-            dlg_layout.addLayout(_btn_top)
-            dlg_layout.addLayout(_btn_bot)
+        if _ov_two_rows:
+            if _ov_is_fullhd:
+                _btn_bot.addStretch()
+            if _ov_is_mid:
+                from PyQt6.QtWidgets import QGridLayout as _QGrid_ov
+                _btn_grid = _QGrid_ov()
+                _btn_grid.setContentsMargins(0, 0, 0, 0)
+                _btn_grid.setSpacing(4)
+                _btn_grid.addLayout(_btn_left, 0, 0)
+                _btn_grid.addLayout(_btn_top, 0, 1)
+                _btn_grid.addLayout(_btn_bot, 1, 1)
+                _btn_grid.setColumnStretch(1, 1)
+                dlg_layout.addLayout(_btn_grid)
+            else:
+                dlg_layout.addLayout(_btn_top)
+                dlg_layout.addLayout(_btn_bot)
+            if _ov_tiny:
+                _btn_3.addStretch()
+                dlg_layout.addLayout(_btn_3)
         else:
             dlg_layout.addLayout(admin_row)
             # 4K: zweite Zeile mit Steuern direkt unter Exportieren
@@ -14688,7 +14738,7 @@ class PortfolioDialog(QMainWindow):
         # ── Obere Leiste ────────────────────────────────────────────────────
         top_row = QHBoxLayout()
 
-        if not _ov_is_fullhd:
+        if not _ov_compact:
             # 4K: drei gleichgewichtete Abschnitte → Label landet exakt in der Mitte
             # --- Links: Währung + Hint ---
             left_w = QWidget()
@@ -14716,7 +14766,7 @@ class PortfolioDialog(QMainWindow):
             # --- Mitte: Portfolio-Name ---
             _pname_display = QLabel("")
             _pname_display.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            _pname_display.setStyleSheet("color:#2980b9; font-size:12px;")
+            _pname_display.setStyleSheet(f"color:{theme.color('progress_text')}; font-size:12px;")
             _cur_pname = ""
             try:
                 _cur_pname = self._get_active_portfolio_name() or ""
@@ -14749,7 +14799,7 @@ class PortfolioDialog(QMainWindow):
             status_label = QLabel(TR("status_loading_prices"))
             self._ov_status_label = status_label
             try:
-                status_label.setStyleSheet("color:#2980b9; font-style:italic;")
+                status_label.setStyleSheet(f"color:{theme.color('progress_text')}; font-style:italic;")
             except RuntimeError:
                 pass
             right_lay.addWidget(status_label)
@@ -14791,7 +14841,7 @@ class PortfolioDialog(QMainWindow):
                 self._portfolio_name_label_ov.setText(f"<i>Portfolio: <b>{_active}</b></i>")
             else:
                 self._portfolio_name_label_ov.setText(TR("lbl_no_portfolio_loaded"))
-            self._portfolio_name_label_ov.setStyleSheet("color: #2980b9; font-size: 11px;")
+            self._portfolio_name_label_ov.setStyleSheet(f"color: {theme.color('progress_text')}; font-size: 11px;")
             self._portfolio_name_label_ov.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self._setup_name_label(self._portfolio_name_label_ov)
             if _active:
@@ -14806,7 +14856,7 @@ class PortfolioDialog(QMainWindow):
             status_label = QLabel(TR("status_loading_prices"))
             self._ov_status_label = status_label
             try:
-                status_label.setStyleSheet("color:#2980b9; font-style:italic;")
+                status_label.setStyleSheet(f"color:{theme.color('progress_text')}; font-style:italic;")
             except RuntimeError:
                 pass
             right_lay.addWidget(status_label)
@@ -14815,6 +14865,16 @@ class PortfolioDialog(QMainWindow):
         dlg_layout.addLayout(top_row)
 
         # ── Spalten-Definition ──────────────────────────────────────────────
+        # Breiten der Tabellenzeilen; schmaler Bildschirm: Tabelle muss in ca. 1245 px passen
+        if _ov_tiny:
+            _cw = {'sym': 75, 'qty': 65, 'avg_buy': 80, 'cost': 92, 'price': 85, 'value': 92,
+                   'pnl': 90, 'pnl_pct': 90, 'share': 70, 'perf_contrib': 96,
+                   'sector_contrib': 104, 'w52h': 62, 'w52l': 62}
+        else:
+            _cw = {'sym': 80, 'qty': 65, 'avg_buy': 105, 'cost': 120, 'price': 105, 'value': 120,
+                   'pnl': 115, 'pnl_pct': 95, 'share': 75, 'perf_contrib': 100,
+                   'sector_contrib': 105, 'w52h': 70, 'w52l': 70}
+        _sector_gap = 12 if _ov_tiny else 28
         COLS = [
             (TR("col_symbol"),         80,  'sym',        False),
             (TR("col_qty"),         65,  'qty',        True),
@@ -14834,7 +14894,7 @@ class PortfolioDialog(QMainWindow):
 
         # ── Header-Zeile ────────────────────────────────────────────────────
         hdr = QWidget()
-        _hdr_bg = "#2c3e50" if _dm_ov else "#f0f0f0"
+        _hdr_bg = theme.color("overview_header_bg")
         hdr.setStyleSheet(f"background:{_hdr_bg}; border-bottom:2px solid #bdc3c7;")
         hdr_layout = QHBoxLayout(hdr)
         hdr_layout.setContentsMargins(8, 5, 8, 5)
@@ -14843,21 +14903,23 @@ class PortfolioDialog(QMainWindow):
 
         _hdr_btn_style = (
             "font-weight:bold; text-align:left; border:none; padding:0px 2px;"
-            "QPushButton:hover{color:#89b4fa;}"
-        ) if _dm_ov else (
-            "font-weight:bold; text-align:left; border:none; padding:0px 2px;"
-            "QPushButton:hover{color:#2980b9;}"
+            f"QPushButton:hover{{color:{theme.color('overview_hover')};}}"
         )
 
         hdr_btns = {}
         for (name, w, key, _) in COLS:
             if key == 'sector':
                 # Spacer vor "Branche" damit Header mit Zeilen ausgerichtet ist
-                hdr_spacer = QWidget(); hdr_spacer.setFixedWidth(28)
+                hdr_spacer = QWidget(); hdr_spacer.setFixedWidth(_sector_gap)
                 hdr_layout.addWidget(hdr_spacer)
+            name = name.replace('&', '&&')  # Qt: einzelnes & wäre ein Tastenkürzel
             b = QPushButton(name)
             b.setFlat(True)
-            _bw = w if (key != 'sector' or _ov_is_fullhd) else 500
+            _bw = w if (key != 'sector' or _ov_compact) else 500
+            if _ov_tiny:
+                _bw = _cw.get(key, 150)
+            elif _ov_narrow and key == 'sector':
+                _bw = 200
             b.setMinimumWidth(_bw); b.setMaximumWidth(_bw)
             b.setStyleSheet(_hdr_btn_style)
             hdr_layout.addWidget(b)
@@ -14879,7 +14941,7 @@ class PortfolioDialog(QMainWindow):
 
         # ── Summen-Zeile ────────────────────────────────────────────────────
         sum_frame = QFrame()
-        _sum_bg = "#1a2533" if _dm_ov else "#ecf0f1"
+        _sum_bg = theme.color("overview_sum_bg")
         sum_frame.setStyleSheet(f"background:{_sum_bg}; border-top:2px solid #bdc3c7; padding:4px;")
         _sum_is_fullhd = QApplication.primaryScreen().geometry().width() <= 1920
         if _sum_is_fullhd:
@@ -14897,6 +14959,10 @@ class PortfolioDialog(QMainWindow):
             sum_label2.setFont(_sum_font)
             sum_layout.addWidget(sum_label)
             sum_layout.addWidget(sum_label2)
+            if _ov_narrow:
+                # Lange Summenzeile darf das Fenster nicht über den Bildschirm hinaus dehnen
+                from PyQt6.QtWidgets import QSizePolicy as _QSP_sum
+                sum_label.setSizePolicy(_QSP_sum.Policy.Ignored, _QSP_sum.Policy.Preferred)
         else:
             # 4K: eine Zeile wie bisher
             sum_layout = QHBoxLayout(sum_frame)
@@ -15078,12 +15144,9 @@ class PortfolioDialog(QMainWindow):
                 else:
                     perf_contrib = 0
                 s = fx
-                c_pnl = "#27ae60" if pnl_pct >= 0 else "#c0392b"
+                c_pnl = "#27ae60" if pnl_pct >= 0 else theme.color("loss")
                 sign  = "+" if pnl_pct >= 0 else ""
-                if _dm_ov:
-                    bg = "#1e2535" if idx % 2 == 0 else "#161d2b"
-                else:
-                    bg = "#f8f9fa" if idx % 2 == 0 else "white"
+                bg = theme.row_bg(idx)
 
                 row = QWidget()
                 row.setStyleSheet(f"background:{bg};")
@@ -15104,12 +15167,12 @@ class PortfolioDialog(QMainWindow):
                         l.setFont(_ov_emoji_font)
                     return l
 
-                sym_lbl = mk(f"<b>{symbol}</b>", 80, "#2980b9")
+                sym_lbl = mk(f"<b>{symbol}</b>", _cw['sym'], theme.color("progress_text"))
                 sym_lbl.installEventFilter(_SymTipFilter(symbol, sym_lbl))
                 sym_lbl.setCursor(Qt.CursorShape.PointingHandCursor)
                 rl.addWidget(sym_lbl)
                 _qty_txt = f"{_fmt(qty, 4) if qty != int(qty) else str(int(qty))}"
-                qty_lbl = mk(_qty_txt, 65, "#2471a3", right=True)
+                qty_lbl = mk(_qty_txt, _cw['qty'], theme.color("status_blue"), right=True)
                 qty_lbl.setCursor(Qt.CursorShape.PointingHandCursor)
                 qty_lbl.setToolTip(TR("tip_click_tx_history"))
                 def _make_qty_click(sym):
@@ -15118,8 +15181,8 @@ class PortfolioDialog(QMainWindow):
                     return _on_qty_click
                 qty_lbl.mousePressEvent = _make_qty_click(symbol)
                 rl.addWidget(qty_lbl)
-                rl.addWidget(mk(f"{_fmt(avg_usd*s)}",     105,  right=True))
-                rl.addWidget(mk(f"{_fmt(cost_usd*s)}",    120,  right=True))
+                rl.addWidget(mk(f"{_fmt(avg_usd*s)}",     _cw['avg_buy'], right=True))
+                rl.addWidget(mk(f"{_fmt(cost_usd*s)}",    _cw['cost'], right=True))
 
                 # Kurs-Label mit Stop/Ziel-Indikator und Doppelklick-Dialog
                 _lim = getattr(self, '_limits', {}).get(symbol, {})
@@ -15130,7 +15193,7 @@ class PortfolioDialog(QMainWindow):
                 _ind = ""
                 _ind_color = "#555"
                 if _stop and _price_disp and _price_disp <= _stop:
-                    _ind = " ▼"; _ind_color = "#c0392b"  # Stop gerissen
+                    _ind = " ▼"; _ind_color = theme.color("loss")  # Stop gerissen
                 elif _target and _price_disp and _price_disp >= _target:
                     _ind = " ▲"; _ind_color = "#27ae60"  # Ziel erreicht
                 elif _stop:
@@ -15138,7 +15201,7 @@ class PortfolioDialog(QMainWindow):
                 elif _target:
                     _ind = " ▲"; _ind_color = "#aaa"
                 _price_lbl = QLabel(f"{_fmt(_price_disp)}{_ind}")
-                _price_lbl.setMinimumWidth(105); _price_lbl.setMaximumWidth(105)
+                _price_lbl.setFixedWidth(_cw['price'])
                 _price_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 # Kein eigenes Font mehr setzen: ▼/▲ sind normale Unicode-
                 # Zeichen (U+25BC/U+25B2), keine Emojis - die App-Standard-
@@ -15221,11 +15284,11 @@ class PortfolioDialog(QMainWindow):
                     return _on_dbl
                 _price_lbl.mousePressEvent = _make_limit_dblclick(symbol, price_usd or 0, s, d.get('cur', 'USD'))
                 rl.addWidget(_price_lbl)
-                rl.addWidget(mk(f"{_fmt(val_usd*s)}",     120,  right=True))
-                rl.addWidget(mk(f"{sign}{_fmt(abs(pnl_usd*s))}", 115, c_pnl, True, True))
+                rl.addWidget(mk(f"{_fmt(val_usd*s)}",     _cw['value'], right=True))
+                rl.addWidget(mk(f"{'+' if pnl_usd >= 0 else '-'}{_fmt(abs(pnl_usd*s))}", _cw['pnl'], c_pnl, True, True))
                 _ri = (pnl_pct / share_pct) if share_pct > 0 else 0
                 _ri_icon = "✅" if _ri >= 1 else "⚠️"
-                _pnl_pct_lbl = mk(f"{sign}{pnl_pct:.1f}% {_ri_icon}", 95, c_pnl, True, True)
+                _pnl_pct_lbl = mk(f"{sign}{pnl_pct:.1f}% {_ri_icon}", _cw['pnl_pct'], c_pnl, True, True)
                 _pnl_pct_lbl.setCursor(Qt.CursorShape.PointingHandCursor)
                 _pnl_pct_lbl.setToolTip(TR("tip_ri_factor",
                     share=share_pct, pnl_pct=pnl_pct, ri=_ri, icon=_ri_icon))
@@ -15238,31 +15301,31 @@ class PortfolioDialog(QMainWindow):
                         if _app: _app.show_help(anchor="ri-faktor")
                 _pnl_pct_lbl.mousePressEvent = _ri_click
                 rl.addWidget(_pnl_pct_lbl)
-                rl.addWidget(mk(f"{share_pct:.1f}%",      75,  right=True))
+                rl.addWidget(mk(f"{share_pct:.1f}%",      _cw['share'], right=True))
                 # Performance-Beitrag Spalte
                 _pc_sign  = "+" if perf_contrib >= 0 else ""
-                _pc_color = "#27ae60" if perf_contrib >= 0 else "#c0392b"
+                _pc_color = "#27ae60" if perf_contrib >= 0 else theme.color("loss")
                 _pc_tip   = (f"{TR('tip_perf_contrib_label')}:\n"
                              f"G&V {symbol}: {_pc_sign}{pnl_usd*s:,.0f}\n"
                              f"{TR('lbl_total_cost_portfolio')}: {total_cost_usd*s:,.0f}\n"
                              f"= {_pc_sign}{perf_contrib:.2f}%")
-                _pc_lbl = mk(f"{_pc_sign}{perf_contrib:.1f}%", 100, _pc_color, bold=True, right=True)
+                _pc_lbl = mk(f"{_pc_sign}{perf_contrib:.1f}%", _cw['perf_contrib'], _pc_color, bold=True, right=True)
                 _pc_lbl.setToolTip(_pc_tip)
                 rl.addWidget(_pc_lbl)
 
                 # Sektor-Beitrag Spalte
                 if _is_crypto(symbol) or _is_commodity(symbol):
-                    _sc_lbl = mk("–", 105, "#aaa", right=True)
+                    _sc_lbl = mk("–", _cw['sector_contrib'], "#aaa", right=True)
                     _sc_lbl.setToolTip(TR("tip_crypto_no_sector"))
                 else:
                     _sc_canon = _get_sector_canon(symbol)
                     _sc_total = _sector_totals.get(_sc_canon, 0)
                     _sc_sign  = "+" if _sc_total >= 0 else ""
-                    _sc_color = "#27ae60" if _sc_total >= 0 else "#922b21"
+                    _sc_color = "#27ae60" if _sc_total >= 0 else theme.color("loss_sector")
                     # Anzahl Aktien im selben Sektor
                     _sc_count = sum(1 for s2, _ in stocks_data if _get_sector_canon(s2) == _sc_canon)
                     _sc_tip = TR("tip_perf_contrib_sector", n=_sc_count, sector=_sc_canon, sign=_sc_sign, val=abs(_sc_total))
-                    _sc_lbl = mk(f"{_sc_sign}{_sc_total:.1f}%", 105, _sc_color, bold=True, right=True)
+                    _sc_lbl = mk(f"{_sc_sign}{_sc_total:.1f}%", _cw['sector_contrib'], _sc_color, bold=True, right=True)
                     _sc_lbl.setToolTip(_sc_tip)
                 rl.addWidget(_sc_lbl)
 
@@ -15270,8 +15333,8 @@ class PortfolioDialog(QMainWindow):
                 _w52h_raw = d.get('w52_high')
                 _w52l_raw = d.get('w52_low')
                 if _is_crypto(symbol) or _is_commodity(symbol) or price_usd is None or _w52h_raw is None:
-                    _w52h_lbl = mk("–", 70, "#aaa", right=True)
-                    _w52l_lbl = mk("–", 70, "#aaa", right=True)
+                    _w52h_lbl = mk("–", _cw['w52h'], "#aaa", right=True)
+                    _w52l_lbl = mk("–", _cw['w52l'], "#aaa", right=True)
                 else:
                     # Werte in Anzeigewährung umrechnen
                     _w52h = float(_w52h_raw) * s
@@ -15280,10 +15343,10 @@ class PortfolioDialog(QMainWindow):
                     # Farbe: aktueller Kurs nahe Jahreshoch → orange; nahe Jahrestief → rot
                     _pct_from_high = (_cur_disp - _w52h) / _w52h * 100 if _w52h > 0 else 0
                     _pct_from_low  = (_cur_disp - _w52l) / _w52l * 100 if _w52l  > 0 else 0
-                    _h_color = "#e67e22" if _pct_from_high > -5 else ("#aaa" if _dm_ov else "#555")
-                    _l_color = "#c0392b" if _pct_from_low  <  10 else "#27ae60"
-                    _w52h_lbl = mk(f"{_fmt(_w52h)}", 70, _h_color, right=True)
-                    _w52l_lbl = mk(f"{_fmt(_w52l)}", 70, _l_color, right=True)
+                    _h_color = "#e67e22" if _pct_from_high > -5 else theme.color("text_hint")
+                    _l_color = theme.color("loss") if _pct_from_low  <  10 else "#27ae60"
+                    _w52h_lbl = mk(f"{_fmt(_w52h)}", _cw['w52h'], _h_color, right=True)
+                    _w52l_lbl = mk(f"{_fmt(_w52l)}", _cw['w52l'], _l_color, right=True)
                     _w52h_lbl.setToolTip(
                         f"{TR('col_w52h')}: {_fmt(_w52h)}\n"
                         f"{TR('lbl_dist_from_high')}: {_pct_from_high:+.1f}%\n"
@@ -15297,7 +15360,7 @@ class PortfolioDialog(QMainWindow):
                 rl.addWidget(_w52h_lbl)
                 rl.addWidget(_w52l_lbl)
 
-                _spacer = QWidget(); _spacer.setFixedWidth(28)
+                _spacer = QWidget(); _spacer.setFixedWidth(_sector_gap)
                 rl.addWidget(_spacer)
 
                 if _is_crypto(symbol) or _is_commodity(symbol):
@@ -15313,7 +15376,7 @@ class PortfolioDialog(QMainWindow):
                     else:
                         _sector_canon, _ind_group, _industry_disp, _sub_industry = \
                             _gics_lookup(_raw_sector, _raw_industry)
-                        if _ov_is_fullhd:
+                        if _ov_compact:
                             # Full HD: nur Sektor-Name (1. Ebene), Sub-Industry im Tooltip
                             _display_txt = _sector_canon
                         else:
@@ -15332,9 +15395,9 @@ class PortfolioDialog(QMainWindow):
                             _tt.append(f"Sub-Industry:    {_sub_industry}")
                         _tooltip_txt = "\n".join(_tt)
 
-                sector_lbl = mk(_display_txt, 300, "#aaa" if _dm_ov else "#555")
-                sector_lbl.setMinimumWidth(160)
-                sector_lbl.setMaximumWidth(300 if _ov_is_fullhd else 16777215)
+                sector_lbl = mk(_display_txt, 300, theme.color("text_hint"))
+                sector_lbl.setMinimumWidth(150 if _ov_tiny else 160)
+                sector_lbl.setMaximumWidth(300 if _ov_compact else 16777215)
                 sector_lbl.setContentsMargins(12, 0, 0, 0)
                 if _tooltip_txt:
                     sector_lbl.setToolTip(_tooltip_txt)
@@ -15455,7 +15518,7 @@ class PortfolioDialog(QMainWindow):
                 total_pct = (total_value_chf - total_cost_chf) / total_cost_chf * 100
             else:
                 total_pct = total_pnl / total_cost_usd * 100 if total_cost_usd > 0 else 0
-            c_t   = "#27ae60" if total_pct >= 0 else "#c0392b"
+            c_t   = "#27ae60" if total_pct >= 0 else theme.color("loss")
             sgn_t = "+" if total_pct >= 0 else ""
 
             # Tagesverlust/-gewinn berechnen
@@ -15468,52 +15531,52 @@ class PortfolioDialog(QMainWindow):
                     day_pnl_usd  += (d['price_usd'] - pc) * qty_d
                     day_base_usd += pc * qty_d
             day_pct = (day_pnl_usd / day_base_usd * 100) if day_base_usd > 0 else 0
-            c_day   = "#27ae60" if day_pct >= 0 else "#c0392b"
+            c_day   = "#27ae60" if day_pct >= 0 else theme.color("loss")
             sgn_day = "+" if day_pct >= 0 else ""
 
             parts = [
                 f"<b>Total ({cur}):</b>  "
                 f"Inv: <b>{cur_sym} {_fmt(total_cost_usd*fx, 0)}</b>  "
                 f"Akt: <b>{cur_sym} {_fmt(total_value_usd*fx, 0)}</b>  "
-                f"G&amp;V: <b><span style='color:{c_t}'>{sgn_t}{cur_sym} {_fmt(abs(total_pnl*fx), 0)} ({sgn_t}{total_pct:.1f}%)</span></b>"
-                + (f"  &nbsp;&nbsp;│&nbsp;&nbsp; <b>{TR('lbl_today')}:</b> <b><span style='color:{c_day}'>{sgn_day}{cur_sym} {_fmt(abs(day_pnl_usd*fx), 0)} ({sgn_day}{day_pct:.1f}%)</span></b>"
+                f"G&amp;V: <b><span style='color:{c_t}'>{'+' if total_pnl >= 0 else '-'}{cur_sym} {_fmt(abs(total_pnl*fx), 0)} ({sgn_t}{total_pct:.1f}%)</span></b>"
+                + (f"  &nbsp;&nbsp;│&nbsp;&nbsp; <b>{TR('lbl_today')}:</b> <b><span style='color:{c_day}'>{'+' if day_pnl_usd >= 0 else '-'}{cur_sym} {_fmt(abs(day_pnl_usd*fx), 0)} ({sgn_day}{day_pct:.1f}%)</span></b>"
                    if day_base_usd > 0 else "")
             ]
 
             # Aktien/ETFs
             if stocks_data:
                 sv, sc, sp, spct = _group_totals(stocks_data)
-                c_s   = "#27ae60" if spct >= 0 else "#c0392b"
+                c_s   = "#27ae60" if spct >= 0 else theme.color("loss")
                 sgn_s = "+" if spct >= 0 else ""
                 parts.append(
                     f"&nbsp;&nbsp;│&nbsp;&nbsp;<b>{TR('lbl_stocks_etf_footer')}</b>  "
                     f"Inv: <b>{cur_sym} {_fmt(sc*fx, 0)}</b>  "
                     f"Akt: <b>{cur_sym} {_fmt(sv*fx, 0)}</b>  "
-                    f"G&amp;V: <b><span style='color:{c_s}'>{sgn_s}{cur_sym} {_fmt(abs(sp*fx), 0)} ({sgn_s}{spct:.1f}%)</span></b>"
+                    f"G&amp;V: <b><span style='color:{c_s}'>{'+' if sp >= 0 else '-'}{cur_sym} {_fmt(abs(sp*fx), 0)} ({sgn_s}{spct:.1f}%)</span></b>"
                 )
 
             # Krypto
             if crypto_data:
                 cv, cc_val, cp, cpct = _group_totals(crypto_data)
-                c_c   = "#27ae60" if cpct >= 0 else "#c0392b"
+                c_c   = "#27ae60" if cpct >= 0 else theme.color("loss")
                 sgn_c = "+" if cpct >= 0 else ""
                 parts.append(
                     f"&nbsp;&nbsp;│&nbsp;&nbsp;<b>🪙 {TR('lbl_krypto_row')}:</b>  "
                     f"Inv: <b>{cur_sym} {_fmt(cc_val*fx, 0)}</b>  "
                     f"Akt: <b>{cur_sym} {_fmt(cv*fx, 0)}</b>  "
-                    f"G&amp;V: <b><span style='color:{c_c}'>{sgn_c}{cur_sym} {_fmt(abs(cp*fx), 0)} ({sgn_c}{cpct:.1f}%)</span></b>"
+                    f"G&amp;V: <b><span style='color:{c_c}'>{'+' if cp >= 0 else '-'}{cur_sym} {_fmt(abs(cp*fx), 0)} ({sgn_c}{cpct:.1f}%)</span></b>"
                 )
 
             # Rohstoffe
             if commodity_data:
                 cmv, cmc, cmp, cmpct = _group_totals(commodity_data)
-                c_m   = "#27ae60" if cmpct >= 0 else "#c0392b"
+                c_m   = "#27ae60" if cmpct >= 0 else theme.color("loss")
                 sgn_m = "+" if cmpct >= 0 else ""
                 parts.append(
                     f"&nbsp;&nbsp;│&nbsp;&nbsp;<b>🥇 {TR('lbl_commodities')}:</b>  "
                     f"Inv: <b>{cur_sym} {_fmt(cmc*fx, 0)}</b>  "
                     f"Akt: <b>{cur_sym} {_fmt(cmv*fx, 0)}</b>  "
-                    f"G&amp;V: <b><span style='color:{c_m}'>{sgn_m}{cur_sym} {_fmt(abs(cmp*fx), 0)} ({sgn_m}{cmpct:.1f}%)</span></b>"
+                    f"G&amp;V: <b><span style='color:{c_m}'>{'+' if cmp >= 0 else '-'}{cur_sym} {_fmt(abs(cmp*fx), 0)} ({sgn_m}{cmpct:.1f}%)</span></b>"
                 )
 
             if sum_label2 is not None:
@@ -15536,6 +15599,11 @@ class PortfolioDialog(QMainWindow):
                     f"<tr><td></td><td>{right2}</td></tr>"
                     "</table>"
                 )
+                if _ov_narrow:
+                    # Schmal: Krypto/Rohstoffe linksbündig statt unter „Aktien/ETFs“
+                    _sep = "&nbsp;&nbsp;│&nbsp;&nbsp;"
+                    html = (f"<div style='white-space:nowrap;'>{left1}{right1}"
+                            f"<br>{right2.removeprefix(_sep)}</div>")
                 sum_label.setText(html)
                 sum_label2.setVisible(False)   # wird nicht mehr benötigt
             else:
@@ -15809,8 +15877,6 @@ class PortfolioDialog(QMainWindow):
         if _sys_fd.platform == 'win32':
             dialog.finished.connect(lambda: (self.raise_(), self.activateWindow()))
 
-        from PyQt6.QtGui import QPalette as _QPalette_ppc
-        _dm_ppc = QApplication.palette().color(_QPalette_ppc.ColorRole.Window).lightness() < 128
 
         outer = QVBoxLayout(dialog)
         outer.setSpacing(6)
@@ -15820,7 +15886,7 @@ class PortfolioDialog(QMainWindow):
             TR("lbl_twr_mwr_info")
         )
         info.setWordWrap(True)
-        _ppc_info_bg = "#0d2a3d" if _dm_ppc else "#EBF5FB"
+        _ppc_info_bg = theme.color("info_bg")
         info.setStyleSheet(f"background:{_ppc_info_bg}; border-radius:6px; padding:8px 14px; font-size:12px;")
         outer.addWidget(info)
 
@@ -15919,7 +15985,7 @@ class PortfolioDialog(QMainWindow):
 
         status_label = QLabel(TR("lbl_period_status"))
         try:
-            status_label.setStyleSheet("color:#666; font-size:11px;")
+            status_label.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:11px;")
         except RuntimeError:
             pass
         outer.addWidget(status_label)
@@ -15936,7 +16002,7 @@ class PortfolioDialog(QMainWindow):
 
         stats_label = QLabel("")
         stats_label.setWordWrap(True)
-        _ppc_stats_bg = "#0d2a1a" if _dm_ppc else "#EAFAF1"
+        _ppc_stats_bg = theme.color("success_bg")
         stats_label.setStyleSheet(
             f"background:{_ppc_stats_bg}; border-radius:5px; padding:6px 12px; font-size:12px;")
         stats_label.setVisible(False)
@@ -16477,8 +16543,7 @@ class PortfolioDialog(QMainWindow):
                     pass
             dialog.finished.connect(_repaint_perf)
 
-        from PyQt6.QtGui import QPalette as _QPalette_mc
-        _dm_mc = QApplication.palette().color(_QPalette_mc.ColorRole.Window).lightness() < 128
+        _dm_mc = theme.is_dark()
 
         outer = QVBoxLayout(dialog)
         outer.setSpacing(6)
@@ -16486,7 +16551,7 @@ class PortfolioDialog(QMainWindow):
 
         info = QLabel(TR("lbl_mc_info"))
         info.setWordWrap(True)
-        _mc_info_bg = "#0d2a3d" if _dm_mc else "#EBF5FB"
+        _mc_info_bg = theme.color("info_bg")
         info.setStyleSheet(f"background:{_mc_info_bg}; border-radius:6px; padding:8px 14px; font-size:12px;")
         outer.addWidget(info)
 
@@ -16598,7 +16663,7 @@ class PortfolioDialog(QMainWindow):
         outer.addLayout(ctrl)
 
         status_label = QLabel("")
-        status_label.setStyleSheet("color:#666; font-size:11px;")
+        status_label.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:11px;")
         outer.addWidget(status_label)
 
         fig_w = max(12, dlg_w / 96)
@@ -16910,12 +16975,8 @@ class PortfolioDialog(QMainWindow):
                     (TR("mc_row_p75"),    p75[-1], v0),
                     (TR("mc_row_p90"),    p90[-1], v0),
                 ]
-                if _dm_mc:
-                    ROW_COLORS = ['#1e2a35','#2d1515','#2d1f0a','#0d2030','#0d2a1a','#0a2015']
-                    _tbl_txt = "#cdd6f4"
-                else:
-                    ROW_COLORS = ['#f8f9fa','#fdecea','#fef5ec','#eaf6fb','#eafaf1','#d5f5e3']
-                    _tbl_txt = "#2c3e50"
+                ROW_COLORS = theme.mc_row_colors()
+                _tbl_txt = theme.color("text")
                 result_table.setRowCount(len(ROWS))
                 for i, (lbl, val, base) in enumerate(ROWS):
                     pct     = (val - base) / base * 100 if base > 0 and i > 0 else 0
@@ -17573,8 +17634,6 @@ class PortfolioDialog(QMainWindow):
         from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
         from matplotlib.figure import Figure
         import matplotlib.ticker as _mticker
-        from PyQt6.QtGui import QPalette as _QPalette_ecy
-        _dm_ecy = QApplication.palette().color(_QPalette_ecy.ColorRole.Window).lightness() < 128
 
         outer = QVBoxLayout(dialog)
         outer.setSpacing(6)
@@ -17584,7 +17643,7 @@ class PortfolioDialog(QMainWindow):
         head_row = QHBoxLayout()
         info = QLabel(TR("lbl_ecy_info"))
         info.setWordWrap(True)
-        _ecy_info_bg = "#0d2a3d" if _dm_ecy else "#EBF5FB"
+        _ecy_info_bg = theme.color("info_bg")
         info.setStyleSheet(f"background:{_ecy_info_bg}; border-radius:6px; padding:8px 14px; font-size:12px;")
         head_row.addWidget(info, stretch=1)
 
@@ -17735,13 +17794,13 @@ class PortfolioDialog(QMainWindow):
             common_tips  = res.get("tips_series", ecy_s)
 
             if ecy_now >= 3.0:
-                signal = "🟢"; color = "#1a7a3c"; verdict = TR("ecy_signal_attractive")
+                signal = "🟢"; color = theme.color("ecy_attractive"); verdict = TR("ecy_signal_attractive")
             elif ecy_now >= 1.0:
-                signal = "🟡"; color = "#b8860b"; verdict = TR("ecy_signal_neutral")
+                signal = "🟡"; color = theme.color("ecy_neutral"); verdict = TR("ecy_signal_neutral")
             elif ecy_now >= 0.0:
-                signal = "🟠"; color = "#c0562a"; verdict = TR("ecy_signal_cautious")
+                signal = "🟠"; color = theme.color("ecy_cautious"); verdict = TR("ecy_signal_cautious")
             else:
-                signal = "🔴"; color = "#c0392b"; verdict = TR("ecy_signal_expensive")
+                signal = "🔴"; color = theme.color("loss"); verdict = TR("ecy_signal_expensive")
 
             signal_lbl.setText(
                 f"{signal} &nbsp; ECY: <b style='color:{color}'>{_fmt_signed(ecy_now, 2)}%</b>"
@@ -18091,11 +18150,9 @@ class PortfolioDialog(QMainWindow):
         from portfolio_analysis import analyze_portfolio
         from translations import get_language
         from PyQt6.QtWidgets import QTextEdit
-        from PyQt6.QtGui import QPalette
 
         # ── Dark-mode detection ───────────────────────────────────────
-        palette   = QApplication.palette()
-        dark_mode = palette.color(QPalette.ColorRole.Window).lightness() < 128
+        dark_mode = theme.is_dark()
 
         def _run_stage1():
             # Währung der Übersicht übernehmen (Werte im Cache sind in USD)
@@ -18137,30 +18194,17 @@ class PortfolioDialog(QMainWindow):
         disclaimer_banner = QLabel(TR("lbl_disclaimer_pf_bewertung"))
         disclaimer_banner.setWordWrap(True)
         disclaimer_banner.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        if dark_mode:
-            disclaimer_banner.setStyleSheet(
-                "QLabel {"
-                "  background: #3a2800;"
-                "  border: 2px solid #a07000;"
-                "  border-radius: 8px;"
-                "  padding: 12px 18px;"
-                "  font-size: 13px;"
-                "  font-weight: bold;"
-                "  color: #ffd166;"
-                "}"
-            )
-        else:
-            disclaimer_banner.setStyleSheet(
-                "QLabel {"
-                "  background: #fff3cd;"
-                "  border: 2px solid #e6a817;"
-                "  border-radius: 8px;"
-                "  padding: 12px 18px;"
-                "  font-size: 13px;"
-                "  font-weight: bold;"
-                "  color: #7d5a00;"
-                "}"
-            )
+        disclaimer_banner.setStyleSheet(
+            "QLabel {"
+            f"  background: {theme.color('banner_bg')};"
+            f"  border: 2px solid {theme.color('banner_border')};"
+            "  border-radius: 8px;"
+            "  padding: 12px 18px;"
+            "  font-size: 13px;"
+            "  font-weight: bold;"
+            f"  color: {theme.color('banner_text')};"
+            "}"
+        )
         outer.addWidget(disclaimer_banner)
 
         # ── Buttons ───────────────────────────────────────────────────
@@ -18376,8 +18420,6 @@ class PortfolioDialog(QMainWindow):
         dialog.move(screen.x() + (screen.width()  - dlg_w) // 2,
                     screen.y() + (screen.height() - dlg_h) // 2)
 
-        from PyQt6.QtGui import QPalette as _QPalette_dv
-        _dm_dv = QApplication.palette().color(_QPalette_dv.ColorRole.Window).lightness() < 128
 
         outer = QVBoxLayout(dialog)
         outer.setSpacing(6)
@@ -18387,7 +18429,7 @@ class PortfolioDialog(QMainWindow):
             TR("lbl_div_perf_info") + " " + TR("lbl_crypto_warning")
         )
         info.setWordWrap(True)
-        _dv_info_bg = "#0d2a3d" if _dm_dv else "#EBF5FB"
+        _dv_info_bg = theme.color("info_bg")
         info.setStyleSheet(f"background:{_dv_info_bg}; border-radius:6px; padding:8px 14px; font-size:12px;")
         self._ef(info)
         outer.addWidget(info)
@@ -18449,7 +18491,7 @@ class PortfolioDialog(QMainWindow):
 
         status_label = QLabel(TR("status_loading_line2"))
         try:
-            status_label.setStyleSheet("color:#666; font-size:11px;")
+            status_label.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:11px;")
         except RuntimeError:
             pass
         outer.addWidget(status_label)
@@ -18835,7 +18877,7 @@ class PortfolioDialog(QMainWindow):
 
                 hi_info = QLabel(TR("status_loading_line2"))
                 hi_info.setWordWrap(True)
-                _hi_info_bg = "#0d2a3d" if _dm_dv else "#EBF5FB"
+                _hi_info_bg = theme.color("info_bg")
                 hi_info.setStyleSheet(f"background:{_hi_info_bg}; border-radius:8px; padding:10px 14px; font-size:11px;")
                 hi_layout.addWidget(hi_info)
 
@@ -19238,7 +19280,7 @@ class PortfolioDialog(QMainWindow):
                 c_outer.addLayout(c_ctrl)
 
                 c_status = QLabel(TR("status_loading_div_cal"))
-                c_status.setStyleSheet("color:#666; font-size:11px;")
+                c_status.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:11px;")
                 c_outer.addWidget(c_status)
 
                 # Tabelle
@@ -19254,7 +19296,7 @@ class PortfolioDialog(QMainWindow):
                 table.setSortingEnabled(True)
                 table.setStyleSheet(
                     "QTableWidget { font-size:11px; }"
-                    "QHeaderView::section { background:#f0f4f8; font-weight:bold; padding:4px; }"
+                    f"QHeaderView::section {{ background:{theme.color('calendar_header_bg')}; font-weight:bold; padding:4px; }}"
                 )
                 c_outer.addWidget(table, stretch=1)
 
@@ -19266,7 +19308,8 @@ class PortfolioDialog(QMainWindow):
                 _ov_ico.setStyleSheet("font-size:36px; border:none; background:transparent;")
                 _ov_lbl = QLabel(TR("lbl_loading_dividend_cal"))
                 _ov_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                _ov_lbl.setStyleSheet("font-size:12px; font-weight:bold; border:none; background:transparent;")
+                _ov_lbl.setStyleSheet("font-size:12px; font-weight:bold; border:none; background:transparent;"
+                      + theme.on_light_css())
                 _ov_sub = QLabel("")
                 _ov_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
                 _ov_sub.setStyleSheet("font-size:10px; color:#666; border:none; background:transparent;")
@@ -19498,8 +19541,6 @@ class PortfolioDialog(QMainWindow):
             QMessageBox.information(self, TR("msg_title_no_transactions"), TR("msg_no_tx_for_symbol", symbol=symbol))
             return
 
-        from PyQt6.QtGui import QPalette as _QPalette_tx
-        _dm_tx = QApplication.palette().color(_QPalette_tx.ColorRole.Window).lightness() < 128
 
         dialog = QDialog(self)
         dialog.setWindowTitle(f"Transaktionshistorie: {symbol}")
@@ -19517,7 +19558,7 @@ class PortfolioDialog(QMainWindow):
 
         # Titel
         title = QLabel(f"<b>Transaktionshistorie: {symbol}</b>")
-        title.setStyleSheet("font-size:14px; color:#1F5C99; padding:4px 0;")
+        title.setStyleSheet(f"font-size:14px; color:{theme.color('title_blue')}; padding:4px 0;")
         outer.addWidget(title)
 
         # Summen berechnen
@@ -19562,10 +19603,7 @@ class PortfolioDialog(QMainWindow):
             date_raw  = p.get('buy_date', '–')
             currency  = p.get('currency', 'USD')
             cost      = qty * price
-            if _dm_tx:
-                bg = "#1e2535" if i % 2 == 0 else "#161d2b"
-            else:
-                bg = "#f8f9fa" if i % 2 == 0 else "white"
+            bg = theme.row_bg(i)
 
             try:
                 date_disp = _app_config.fmt_date(date_raw) if date_raw and date_raw != '–' else '–'
@@ -19606,7 +19644,7 @@ class PortfolioDialog(QMainWindow):
 
         # Zusammenfassung
         summary = QWidget()
-        _tx_sum_bg = "#0d2a3d" if _dm_tx else "#EBF5FB"
+        _tx_sum_bg = theme.color("info_bg")
         summary.setStyleSheet(f"background:{_tx_sum_bg}; border-radius:4px; padding:4px;")
         sl = QHBoxLayout(summary)
         sl.setContentsMargins(10, 6, 10, 6)
@@ -19633,8 +19671,6 @@ class PortfolioDialog(QMainWindow):
             QMessageBox.information(self, TR("msg_title_info"), "Keine Portfolio-Daten vorhanden.")
             return
 
-        from PyQt6.QtGui import QPalette as _QPalette_aib
-        _dm_aib = QApplication.palette().color(_QPalette_aib.ColorRole.Window).lightness() < 128
 
         CRYPTO_SUFFIXES = ('-USD', '-EUR', '-CHF', '-BTC')
         def is_crypto(sym): return any(sym.upper().endswith(s) for s in CRYPTO_SUFFIXES)
@@ -19665,7 +19701,7 @@ class PortfolioDialog(QMainWindow):
             TR("lbl_ai_balance_info") + " " + TR("lbl_crypto_warning")
         )
         info.setWordWrap(True)
-        _aib_info_bg = "#0d2a3d" if _dm_aib else "#EBF5FB"
+        _aib_info_bg = theme.color("info_bg")
         info.setStyleSheet(f"background:{_aib_info_bg}; border-radius:6px; padding:10px 14px; font-size:13px;")
         self._ef(info)
         outer.addWidget(info)
@@ -19898,7 +19934,7 @@ class PortfolioDialog(QMainWindow):
             # Info-Banner
             cmp_info = QLabel(TR("lbl_portfolios_compare_info"))
             cmp_info.setWordWrap(True)
-            _cmp_info_bg = "#0d2a3d" if _dm_aib else "#EBF5FB"
+            _cmp_info_bg = theme.color("info_bg")
             cmp_info.setStyleSheet(
                 f"background:{_cmp_info_bg}; border-radius:6px; padding:8px 14px; font-size:13px;")
             cmp_outer.addWidget(cmp_info)
@@ -19965,12 +20001,13 @@ class PortfolioDialog(QMainWindow):
             # --- Linke Liste: alle Portfolios ---
             left_frame = QFrame()
             left_frame.setStyleSheet(
-                "QFrame{background:#f5f7fa; border:1px solid #d0d7de; border-radius:7px;}")
+                f"QFrame{{background:{theme.color('list_card_bg')}; "
+                f"border:1px solid {theme.color('list_card_border')}; border-radius:7px;}}")
             left_layout = QVBoxLayout(left_frame)
             left_layout.setContentsMargins(10, 8, 10, 8)
             left_layout.setSpacing(5)
             left_layout.addWidget(QLabel(
-                TR("lbl_available_portfolios")))
+                theme.html(TR("lbl_available_portfolios"))))
 
             from PyQt6.QtWidgets import QListWidget, QListWidgetItem
             from PyQt6.QtCore    import Qt as _Qt2
@@ -19981,8 +20018,9 @@ class PortfolioDialog(QMainWindow):
             avail_list.setStyleSheet(
                 "QListWidget{border:none; background:transparent; font-size:13px;}"
                 "QListWidget::item{padding:5px 4px;}"
-                "QListWidget::item:selected{background:#dbeafe; color:#1a1a1a;}"
-                "QListWidget::item:alternate{background:#eef2f7;}")
+                f"QListWidget::item:selected{{background:{theme.color('list_sel_bg')}; "
+                f"color:{theme.color('list_sel_text')};}}"
+                f"QListWidget::item:alternate{{background:{theme.color('list_alt_bg')};}}")
             avail_list.setMinimumWidth(320)
             avail_list.setMaximumHeight(min(240, len(entries) * 34 + 10))
 
@@ -20030,20 +20068,22 @@ class PortfolioDialog(QMainWindow):
             # --- Rechte Liste: ausgewählte Portfolios (max 4) ---
             right_frame = QFrame()
             right_frame.setStyleSheet(
-                "QFrame{background:#f5f7fa; border:1px solid #d0d7de; border-radius:7px;}")
+                f"QFrame{{background:{theme.color('list_card_bg')}; "
+                f"border:1px solid {theme.color('list_card_border')}; border-radius:7px;}}")
             right_layout = QVBoxLayout(right_frame)
             right_layout.setContentsMargins(10, 8, 10, 8)
             right_layout.setSpacing(5)
             right_layout.addWidget(QLabel(
-                TR("lbl_selected_for_compare")))
+                theme.html(TR("lbl_selected_for_compare"))))
 
             sel_list = QListWidget()
             sel_list.setAlternatingRowColors(True)
             sel_list.setStyleSheet(
                 "QListWidget{border:none; background:transparent; font-size:13px;}"
                 "QListWidget::item{padding:5px 4px;}"
-                "QListWidget::item:selected{background:#dbeafe; color:#1a1a1a;}"
-                "QListWidget::item:alternate{background:#eef2f7;}")
+                f"QListWidget::item:selected{{background:{theme.color('list_sel_bg')}; "
+                f"color:{theme.color('list_sel_text')};}}"
+                f"QListWidget::item:alternate{{background:{theme.color('list_alt_bg')};}}")
             sel_list.setMinimumWidth(260)
             sel_list.setMaximumHeight(min(240, len(entries) * 34 + 10))
             right_layout.addWidget(sel_list)
@@ -20148,7 +20188,7 @@ class PortfolioDialog(QMainWindow):
                         # ── Status-Label ─────────────────────────────────────────────
             cmp_status = QLabel(TR("lbl_portfolios_check_calc"))
             cmp_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            cmp_status.setStyleSheet("color:#555; font-style:italic; font-size:12px; padding:2px;")
+            cmp_status.setStyleSheet(f"color:{theme.color('text_hint')}; font-style:italic; font-size:12px; padding:2px;")
             cmp_outer.addWidget(cmp_status)
 
             # ── Chart-Bereich ─────────────────────────────────────────────
@@ -20620,7 +20660,8 @@ class PortfolioDialog(QMainWindow):
             # Kennzahlen-Panel unter dem Chart
             metrics_panel = QWidget()
             metrics_panel.setStyleSheet(
-                "background:#f8f9fa;border-top:1px solid #dde;border-radius:0 0 6px 6px;")
+                f"background:{theme.color('summary_bg')};"
+                f"border-top:1px solid {theme.color('metrics_border')};border-radius:0 0 6px 6px;")
             metrics_grid = QGridLayout(metrics_panel)
             metrics_grid.setContentsMargins(10, 6, 10, 6)
             metrics_grid.setSpacing(4)
@@ -20697,8 +20738,8 @@ class PortfolioDialog(QMainWindow):
                 names = list(perf_dict.keys())
 
                 # Header
-                hdr_style = ("font-size:11px;font-weight:bold;color:#555;"
-                             "padding:2px 8px;border-bottom:1px solid #ddd;")
+                hdr_style = (f"font-size:11px;font-weight:bold;color:{theme.color('text_hint')};"
+                             f"padding:2px 8px;border-bottom:1px solid {theme.color('separator')};")
                 for col_i, txt in enumerate(["Portfolio", TR("col_alpha_ann"), "Beta", "Sharpe", TR("col_perf_visible")]):
                     h = QLabel(txt)
                     h.setStyleSheet(hdr_style)
@@ -20721,9 +20762,9 @@ class PortfolioDialog(QMainWindow):
 
                     color_rgb = _LINE_COLORS[list(perf_dict.keys()).index(name) % 4]
                     color_hex = "#{:02x}{:02x}{:02x}".format(*color_rgb)
-                    cell_style = f"font-size:12px;padding:2px 8px;border-bottom:1px solid #eee;"
+                    cell_style = f"font-size:12px;padding:2px 8px;border-bottom:1px solid {theme.color('separator_soft')};"
                     dot_style  = (f"font-size:12px;font-weight:bold;color:{color_hex};"
-                                  f"padding:2px 6px;border-bottom:1px solid #eee;")
+                                  f"padding:2px 6px;border-bottom:1px solid {theme.color('separator_soft')};")
 
                     metrics_grid.addWidget(_mk_lbl(f"● {name}", dot_style), row, 0)
                     metrics_grid.addWidget(_mk_lbl(
@@ -20732,7 +20773,7 @@ class PortfolioDialog(QMainWindow):
                         _fmt(beta, 3) if beta is not None else "–", cell_style), row, 2)
                     metrics_grid.addWidget(_mk_lbl(
                         _fmt(sharpe, 2) if sharpe is not None else "–", cell_style), row, 3)
-                    p_color = "#1a7a1a" if perf_vis >= 0 else "#c0392b"
+                    p_color = theme.color("gain_metrics" if perf_vis >= 0 else "loss")
                     metrics_grid.addWidget(_mk_lbl(
                         f"{perf_vis:+.2f}%",
                         cell_style + f"color:{p_color};font-weight:bold;"), row, 4)
@@ -21062,7 +21103,7 @@ class PortfolioDialog(QMainWindow):
 
             t_info = QLabel(TR("lbl_targeted_info"))
             t_info.setWordWrap(True)
-            _ti_info_bg = "#0d2a3d" if _dm_aib else "#EBF5FB"
+            _ti_info_bg = theme.color("info_bg")
             t_info.setStyleSheet(
                 f"background:{_ti_info_bg}; border-radius:6px; padding:8px 14px; font-size:12px;")
             tlayout.addWidget(t_info)
@@ -21132,7 +21173,7 @@ class PortfolioDialog(QMainWindow):
                 # Summen-Zeile
                 sum_lbl = QLabel(TR("lbl_targeted_sum", pct=0))
                 sum_lbl.setAlignment(Qt.AlignmentFlag.AlignRight)
-                sum_lbl.setStyleSheet("font-size:11px; color:#666;")
+                sum_lbl.setStyleSheet(f"font-size:11px; color:{theme.color('text_muted')};")
                 fl.addWidget(sum_lbl)
 
                 def _update_sum():
@@ -21143,7 +21184,7 @@ class PortfolioDialog(QMainWindow):
                     else:
                         sum_lbl.setText(TR("lbl_targeted_sum", pct=total))
                         sum_lbl.setStyleSheet("font-size:11px; color:#27ae60;" if abs(total-100)<0.5 and total>0
-                                              else "font-size:11px; color:#666;")
+                                              else f"font-size:11px; color:{theme.color('text_muted')};")
 
                 for cb, spin in widgets.values():
                     cb.stateChanged.connect(lambda _: _update_sum())
@@ -21168,7 +21209,7 @@ class PortfolioDialog(QMainWindow):
 
             # ── Warn-Label ────────────────────────────────────────────────────
             warn_lbl = QLabel("")
-            warn_lbl.setStyleSheet("color:#c0392b; font-size:11px;")
+            warn_lbl.setStyleSheet(f"color:{theme.color('loss')}; font-size:11px;")
             tlayout.addWidget(warn_lbl)
 
             # ── Buttons ───────────────────────────────────────────────────────
@@ -21341,7 +21382,7 @@ class PortfolioDialog(QMainWindow):
         hdr_row.addWidget(_hdr(TR("lbl_action_qty"),        85, Qt.AlignmentFlag.AlignRight))
         hdr_row.addStretch()
         hdr_frame = QFrame()
-        _aib_hdr_bg = "#1a2d3d" if _dm_aib else "#e8edf2"
+        _aib_hdr_bg = theme.color("table_header_bg")
         hdr_frame.setStyleSheet(f"background:{_aib_hdr_bg}; border-radius:5px; padding:3px;")
         hdr_frame.setLayout(hdr_row)
         outer.addWidget(hdr_frame)
@@ -21479,10 +21520,7 @@ class PortfolioDialog(QMainWindow):
                 results.append({**entry, 'rank': rank+1, 'soll_val': soll_val,
                                  'soll_qty': soll_qty, 'diff': diff})
 
-            if _dm_aib:
-                row_colors = ["#1e2535", "#161d2b"]
-            else:
-                row_colors = ["#ffffff", "#f5f8fc"]
+            row_colors = [theme.row_bg(0, "row_balance"), theme.row_bg(1, "row_balance")]
 
             for i, r in enumerate(results):
                 bg = row_colors[i % 2]
@@ -21616,7 +21654,7 @@ class PortfolioDialog(QMainWindow):
                 rl.addWidget(mk("→",                                                   22, "#aaa"))
                 rl.addWidget(mk(f"{_cur_sym}{_fmt(r['soll_val'] * _disp_fx)}",                          120, right=True))
                 rl.addWidget(mk(f"{_qty_fmt_ai(r['soll_qty'], r['sym'])} Stk.",              115, right=True))
-                rl.addWidget(mk(f"{sign}{_cur_sym}{_fmt(abs(r['diff']) * _disp_fx)}",                   115, diff_col, True, True))
+                rl.addWidget(mk(f"{'+' if r['diff'] >= 0 else '-'}{_cur_sym}{_fmt(abs(r['diff']) * _disp_fx)}",                   115, diff_col, True, True))
                 act_lbl = QLabel(act_txt)
                 act_lbl.setFixedWidth(105)
                 act_lbl.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
@@ -21662,7 +21700,7 @@ class PortfolioDialog(QMainWindow):
                     f"{r['combined_score']:.0f}",
                     f"{_cur_sym}{_fmt(r['val'] * _disp_fx,0)}", f"{r['qty']:.4f}".rstrip('0').rstrip('.'),
                     f"{_cur_sym}{_fmt(r['soll_val'] * _disp_fx,0)}", _qty_fmt_ai(r['soll_qty'], r['sym']),
-                    f"{'+' if r['diff']>=0 else ''}{_cur_sym}{_fmt(abs(r['diff']) * _disp_fx,0)}",
+                    f"{'+' if r['diff'] >= 0 else '-'}{_cur_sym}{_fmt(abs(r['diff']) * _disp_fx,0)}",
                     (TR("lbl_hold_action") if abs(r['diff']) < 50
                      else f"{TR('lbl_buy_action')} +{_qty_fmt_ai(_qty_action(r['soll_val']-r['val'],r['price'],r['qty'],r['soll_qty']), r['sym'])} {TR('lbl_shares_short')}" if r['diff'] > 0
                      else f"{TR('lbl_sell_action')} -{_qty_fmt_ai(_qty_action(r['val']-r['soll_val'],r['price'],r['qty'],r['soll_qty']), r['sym'])} {TR('lbl_shares_short')}")
@@ -22317,7 +22355,7 @@ class PortfolioDialog(QMainWindow):
 
         status_label = QLabel(TR("lbl_period_status3"))
         try:
-            status_label.setStyleSheet("color:#666; font-size:11px;")
+            status_label.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:11px;")
             status_label.setTextFormat(Qt.TextFormat.RichText)
         except RuntimeError:
             pass
@@ -23066,7 +23104,7 @@ class PortfolioDialog(QMainWindow):
         outer.addLayout(ctrl)
 
         status_label = QLabel("")
-        status_label.setStyleSheet("color:#666; font-size:11px;")
+        status_label.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:11px;")
         outer.addWidget(status_label)
 
         fig_w = max(14, dlg_w / 96)
@@ -23351,7 +23389,7 @@ class PortfolioDialog(QMainWindow):
     def show_correlation_matrix(self):
         """Korrelationsmatrix aller Portfolio-Wertpapiere."""
         from PyQt6.QtWidgets import QTableWidget, QTableWidgetItem, QHeaderView, QScrollArea
-        from PyQt6.QtGui import QColor, QFont as _QFont, QPalette
+        from PyQt6.QtGui import QColor, QFont as _QFont
         from PyQt6.QtCore import QObject
 
         syms_vals = self._get_symbols_values_for_risk()
@@ -23377,8 +23415,7 @@ class PortfolioDialog(QMainWindow):
         outer.setSpacing(6)
         outer.setContentsMargins(14, 10, 14, 10)
 
-        _dm = QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
-        _muted = "#ccc" if _dm else "#666"
+        _muted = theme.color("matrix_muted")
 
         # ── Steuerleiste ──────────────────────────────────────────────────────
         ctrl = QHBoxLayout(); ctrl.setSpacing(8)
@@ -23454,7 +23491,7 @@ class PortfolioDialog(QMainWindow):
         disc = QLabel(TR("lbl_disclaimer_general"))
         disc.setWordWrap(True)
         disc.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        _border_col = "#555" if _dm else "#ddd"
+        _border_col = theme.color("matrix_separator")
         disc.setStyleSheet(
             f"color:{_muted}; font-size:10px; font-style:italic;"
             f"padding:4px 12px; border-top:1px solid {_border_col};")
@@ -23477,7 +23514,8 @@ class PortfolioDialog(QMainWindow):
             ol.addWidget(ico)
             lbl = QLabel(f"<b>{TR('title_correlation')}</b>  —  {period_label}")
             lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            lbl.setStyleSheet("font-size:12px; font-weight:bold; border:none; background:transparent;")
+            lbl.setStyleSheet("font-size:12px; font-weight:bold; border:none; background:transparent;"
+                              + theme.on_light_css())
             ol.addWidget(lbl)
             sub = QLabel(TR("lbl_correlation_loading"))
             sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -23657,9 +23695,7 @@ class PortfolioDialog(QMainWindow):
                                      QScrollArea, QWidget, QFrame,
                                      QFileDialog, QMessageBox, QSizePolicy)
         from PyQt6.QtCore import Qt
-        from PyQt6.QtGui import QPalette as _QPalette_notes
 
-        _dm = QApplication.palette().color(_QPalette_notes.ColorRole.Window).lightness() < 128
 
         pf_name = self._get_active_portfolio_name()
         dlg = QDialog(self)
@@ -23710,10 +23746,8 @@ class PortfolioDialog(QMainWindow):
             for note in notes:
                 card = QFrame()
                 card.setFrameShape(QFrame.Shape.StyledPanel)
-                if _dm:
-                    card.setStyleSheet("QFrame { background:#1e2535; border:1px solid #3a4a6a; border-radius:6px; }")
-                else:
-                    card.setStyleSheet("QFrame { background:#f8f9fa; border:1px solid #dee2e6; border-radius:6px; }")
+                card.setStyleSheet(
+                    f"QFrame {{ background:{theme.color('summary_bg')}; border:1px solid {theme.color('note_border')}; border-radius:6px; }}")
                 card_lay = QVBoxLayout(card)
                 card_lay.setContentsMargins(10, 6, 10, 6)
                 card_lay.setSpacing(4)
@@ -23897,8 +23931,6 @@ class PortfolioDialog(QMainWindow):
             QMessageBox.information(self, TR("msg_title_info"), "Keine Portfolio-Daten vorhanden.")
             return
 
-        from PyQt6.QtGui import QPalette as _QPalette_pb
-        _dm_pb = QApplication.palette().color(_QPalette_pb.ColorRole.Window).lightness() < 128
 
         # ── Dialog aufbauen ────────────────────────────────────────────────
         dialog = QDialog(self)
@@ -23921,7 +23953,7 @@ class PortfolioDialog(QMainWindow):
             TR("lbl_rebalancing_idea")
         )
         info.setWordWrap(True)
-        _info_bg = "#0d2a3d" if _dm_pb else "#EBF5FB"
+        _info_bg = theme.color("info_bg")
         info.setStyleSheet(f"background: {_info_bg}; border-radius: 6px; padding: 10px 14px; font-size: 13px;")
         outer.addWidget(info)
 
@@ -23977,7 +24009,7 @@ class PortfolioDialog(QMainWindow):
         header_row.addStretch()
 
         hdr_frame = QFrame()
-        _pb_hdr_bg = "#1a2d3d" if _dm_pb else "#e8edf2"
+        _pb_hdr_bg = theme.color("table_header_bg")
         hdr_frame.setStyleSheet(f"background: {_pb_hdr_bg}; border-radius: 5px; padding: 3px;")
         hdr_frame.setLayout(header_row)
         outer.addWidget(hdr_frame)
@@ -24063,10 +24095,7 @@ class PortfolioDialog(QMainWindow):
             total_ist  = sum(r['ist_val']  for r in results)
             total_soll = sum(r['soll_val'] for r in results)
 
-            if _dm_pb:
-                row_colors = ["#1e2535", "#161d2b"]
-            else:
-                row_colors = ["#ffffff", "#f5f8fc"]
+            row_colors = [theme.row_bg(0, "row_balance"), theme.row_bg(1, "row_balance")]
 
             for i, r in enumerate(results):
                 bg = row_colors[i % 2]
@@ -24120,7 +24149,7 @@ class PortfolioDialog(QMainWindow):
                 rl.addWidget(mk("→",                                                      24, "#aaa"))
                 rl.addWidget(mk(f"$ {_fmt(r['soll_val'])}",                              125, right=True))
                 rl.addWidget(mk(f"{_rq_fmt(r['soll_qty'])} Stk.",                   100, right=True))
-                rl.addWidget(mk(f"{sign}$ {_fmt(abs(r['diff']))}",                       120, diff_color, bold=True, right=True))
+                rl.addWidget(mk(f"{'+' if r['diff'] >= 0 else '-'}$ {_fmt(abs(r['diff']))}",                       120, diff_color, bold=True, right=True))
                 action_lbl = QLabel(action_txt)
                 action_lbl.setFixedWidth(175)
                 action_lbl.setStyleSheet(f"font-size: {FS}; font-weight: bold; color: {action_color}; background: transparent; border: none;")
@@ -24143,7 +24172,7 @@ class PortfolioDialog(QMainWindow):
                           f"{r['pct']:+.1f}%",
                           f"${_fmt(r['ist_val'],0)}", f"{r['ist_qty']:.4f}".rstrip('0').rstrip('.'),
                           f"${_fmt(r['soll_val'],0)}", _rq_fmt(r['soll_qty']),
-                          f"{'+' if r['diff']>=0 else ''}${_fmt(abs(r['diff']),0)}",
+                          f"{'+' if r['diff'] >= 0 else '-'}${_fmt(abs(r['diff']),0)}",
                           (TR("lbl_hold_action") if abs(r['diff'])<50
                            else f"{TR('lbl_buy_action')} +{_rq_fmt(_rq_act(r['soll_val']-r['ist_val'],r['price'],r['ist_qty'],r['soll_qty']))} {TR('lbl_shares_short')}"
                            if r['diff']>0
@@ -24362,10 +24391,8 @@ class PortfolioDialog(QMainWindow):
 
     def _make_risk_section(self, title_text, value, color_fn, fmt_fn, explanation_fn, bg_color):
         """Erstellt einen farbigen Abschnitt mit Kennzahl + Erklärung."""
-        from PyQt6.QtGui import QPalette as _QPalette_rs
-        _dm_rs = QApplication.palette().color(_QPalette_rs.ColorRole.Window).lightness() < 128
-        _rs_border = "#3a4255" if _dm_rs else "#d0d0d0"
-        _rs_txt    = "#cdd6f4" if _dm_rs else "#2c3e50"
+        _rs_border = theme.color("card_border")
+        _rs_txt    = theme.color("text")
         frame = QFrame()
         frame.setStyleSheet(f"QFrame {{ background: {bg_color}; border-radius: 10px; border: 1px solid {_rs_border}; }}")
         fl = QVBoxLayout(frame)
@@ -24451,8 +24478,6 @@ class PortfolioDialog(QMainWindow):
         dialog, outer, period_combo, periods, calc_btn, result_layout, status_label, dlg_w, dlg_h, _alpha_export_data = \
             self._make_risk_dialog("Portfolio Alpha-Analyse", "α")
 
-        from PyQt6.QtGui import QPalette as _QPalette_alp
-        _dm_alp = QApplication.palette().color(_QPalette_alp.ColorRole.Window).lightness() < 128
 
         CRYPTO_SUFFIXES = ('-USD', '-EUR', '-CHF', '-BTC')
         def is_crypto(sym): return any(sym.upper().endswith(s) for s in CRYPTO_SUFFIXES)
@@ -24576,10 +24601,9 @@ class PortfolioDialog(QMainWindow):
                 while result_layout.count():
                     item = result_layout.takeAt(0)
                     if item.widget(): item.widget().deleteLater()
-                if _dm_alp:
-                    _alp_bg1, _alp_bg2, _alp_bg3, _alp_bg4 = "#0d2a3d", "#0d2a1a", "#2a0d25", "#2a2210"
-                else:
-                    _alp_bg1, _alp_bg2, _alp_bg3, _alp_bg4 = "#EBF5FB", "#EAFAF1", "#FDF2F8", "#FEF9E7"
+                _alp_bg1, _alp_bg2, _alp_bg3, _alp_bg4 = (
+                    theme.color("info_bg"), theme.color("success_bg"),
+                    theme.color("crypto_bg"), theme.color("commodity_bg"))
                 sections = [
                     (f"🌐  {TR('lbl_total_portfolio')}",      a_all,       "gesamt", _alp_bg1),
                     (f"📈  {TR('lbl_only_stocks_etf')}",     a_stocks,    "aktien", _alp_bg2),
@@ -24640,8 +24664,6 @@ class PortfolioDialog(QMainWindow):
             self.show_portfolio_sortino()
         _sortino_btn_shp.clicked.connect(_open_sortino_from_sharpe)
 
-        from PyQt6.QtGui import QPalette as _QPalette_shp
-        _dm_shp = QApplication.palette().color(_QPalette_shp.ColorRole.Window).lightness() < 128
 
         CRYPTO_SUFFIXES = ('-USD', '-EUR', '-CHF', '-BTC')
         def is_crypto(sym): return any(sym.upper().endswith(s) for s in CRYPTO_SUFFIXES)
@@ -24772,10 +24794,9 @@ class PortfolioDialog(QMainWindow):
                 while result_layout.count():
                     item = result_layout.takeAt(0)
                     if item.widget(): item.widget().deleteLater()
-                if _dm_shp:
-                    _shp_bg1, _shp_bg2, _shp_bg3, _shp_bg4 = "#0d2a3d", "#0d2a1a", "#2a0d25", "#2a2210"
-                else:
-                    _shp_bg1, _shp_bg2, _shp_bg3, _shp_bg4 = "#EBF5FB", "#EAFAF1", "#FDF2F8", "#FEF9E7"
+                _shp_bg1, _shp_bg2, _shp_bg3, _shp_bg4 = (
+                    theme.color("info_bg"), theme.color("success_bg"),
+                    theme.color("crypto_bg"), theme.color("commodity_bg"))
                 sections = [
                     (f"🌐  {TR('lbl_total_portfolio')}",    s_all,       "gesamt", _shp_bg1),
                     (f"📈  {TR('lbl_only_stocks_etf')}",   s_stocks,    "aktien", _shp_bg2),
@@ -24836,8 +24857,6 @@ class PortfolioDialog(QMainWindow):
             self.show_portfolio_sharpe()
         _sharpe_btn_sor.clicked.connect(_open_sharpe_from_sortino)
 
-        from PyQt6.QtGui import QPalette as _QPalette_sor
-        _dm_sor = QApplication.palette().color(_QPalette_sor.ColorRole.Window).lightness() < 128
 
         CRYPTO_SUFFIXES = ('-USD', '-EUR', '-CHF', '-BTC')
         def is_crypto(sym): return any(sym.upper().endswith(s) for s in CRYPTO_SUFFIXES)
@@ -24968,10 +24987,9 @@ class PortfolioDialog(QMainWindow):
                 while result_layout.count():
                     item = result_layout.takeAt(0)
                     if item.widget(): item.widget().deleteLater()
-                if _dm_sor:
-                    _bg1, _bg2, _bg3, _bg4 = "#0d2a3d", "#0d2a1a", "#2a0d25", "#2a2210"
-                else:
-                    _bg1, _bg2, _bg3, _bg4 = "#EBF5FB", "#EAFAF1", "#FDF2F8", "#FEF9E7"
+                _bg1, _bg2, _bg3, _bg4 = (
+                    theme.color("info_bg"), theme.color("success_bg"),
+                    theme.color("crypto_bg"), theme.color("commodity_bg"))
                 sections = [
                     (f"🌐  {TR('lbl_total_portfolio')}",  s_all,       "gesamt", _bg1),
                     (f"📈  {TR('lbl_only_stocks_etf')}", s_stocks,    "aktien", _bg2),
@@ -25018,8 +25036,6 @@ class PortfolioDialog(QMainWindow):
             return
 
         # ── Dialog aufbauen ────────────────────────────────────────────────
-        from PyQt6.QtGui import QPalette as _QPalette_beta
-        _dm_beta = QApplication.palette().color(_QPalette_beta.ColorRole.Window).lightness() < 128
 
         dialog = QDialog(self)
         dialog.setWindowTitle(TR("title_beta_analysis"))
@@ -25215,8 +25231,8 @@ class PortfolioDialog(QMainWindow):
 
         def _make_section(title_text, beta_val, scope, bg_color):
             """Erstellt einen Abschnitt mit Beta-Wert und Erklärung."""
-            _rs_border = "#3a4255" if _dm_beta else "#d0d0d0"
-            _rs_txt    = "#cdd6f4" if _dm_beta else "#2c3e50"
+            _rs_border = theme.color("card_border")
+            _rs_txt    = theme.color("text")
             frame = QFrame()
             frame.setStyleSheet(
                 f"QFrame {{ background: {bg_color}; border-radius: 10px; "
@@ -25343,10 +25359,9 @@ class PortfolioDialog(QMainWindow):
                     if item.widget():
                         item.widget().deleteLater()
 
-                if _dm_beta:
-                    _bt_bg1, _bt_bg2, _bt_bg3, _bt_bg4 = "#0d2a3d", "#0d2a1a", "#2a0d25", "#2a2210"
-                else:
-                    _bt_bg1, _bt_bg2, _bt_bg3, _bt_bg4 = "#EBF5FB", "#EAFAF1", "#FDF2F8", "#FEF9E7"
+                _bt_bg1, _bt_bg2, _bt_bg3, _bt_bg4 = (
+                    theme.color("info_bg"), theme.color("success_bg"),
+                    theme.color("crypto_bg"), theme.color("commodity_bg"))
                 result_layout.addWidget(_make_section(f"🌐  {TR('lbl_total_portfolio')}",    b_all,    "gesamt", _bt_bg1))
                 result_layout.addWidget(_make_section(f"📈  {TR('lbl_only_stocks_etf')}",  b_stocks, "aktien", _bt_bg2))
                 result_layout.addWidget(_make_section(f"🪙  {TR('lbl_only_crypto')}",b_crypto, "krypto", _bt_bg3))
@@ -26620,7 +26635,7 @@ class PortfolioDialog(QMainWindow):
 
         status_label = QLabel(TR("status_sector_loading2"))
         try:
-            status_label.setStyleSheet("color:#666; font-size:11px;")
+            status_label.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:11px;")
         except RuntimeError:
             pass
         outer.addWidget(status_label)
@@ -28078,8 +28093,6 @@ class PortfolioDialog(QMainWindow):
             if item.widget():
                 item.widget().deleteLater()
 
-        from PyQt6.QtGui import QPalette as _QPalette_bt
-        _dm = QApplication.palette().color(_QPalette_bt.ColorRole.Window).lightness() < 128
 
         total_invested = 0.0
         total_current  = 0.0
@@ -28105,10 +28118,7 @@ class PortfolioDialog(QMainWindow):
                 pnl_pct    = (pnl / buy_value * 100) if pnl is not None and buy_value != 0 else None
 
                 row = QWidget()
-                if _dm:
-                    _bg = "#1e2535" if _row_idx % 2 == 0 else "#161d2b"
-                else:
-                    _bg = "#f8f9fa" if _row_idx % 2 == 0 else "white"
+                _bg = theme.row_bg(_row_idx)
                 row.setStyleSheet(f"background-color: {_bg};")
                 _row_idx += 1
                 row_layout = QHBoxLayout(row)
@@ -28133,7 +28143,7 @@ class PortfolioDialog(QMainWindow):
                 if current_price:
                     row_layout.addWidget(lbl(f"{currency} {current_price:.4g}", 95))
                     row_layout.addWidget(lbl(f"{currency} {curr_value:.2f}", 95))
-                    color = "green" if pnl >= 0 else "red"
+                    color = theme.color("gain_plain") if pnl >= 0 else theme.color("loss_plain")
                     sign  = "+" if pnl >= 0 else ""
                     row_layout.addWidget(lbl(f"{sign}{currency} {pnl:.2f}", 115, color, True))
                     # pnl_pct ist None bei Einstandspreis 0 (z.B. Staking-Ertrag)
@@ -28311,12 +28321,12 @@ class PortfolioDialog(QMainWindow):
         if total_invested > 0:
             total_pnl     = total_current - total_invested
             total_pnl_pct = (total_pnl / total_invested) * 100
-            color = "green" if total_pnl >= 0 else "red"
+            color = theme.color("gain_plain") if total_pnl >= 0 else theme.color("loss_plain")
             sign  = "+" if total_pnl >= 0 else ""
             self.total_label.setText(
                 f"<b>{TR('lbl_total_portfolio')}:</b>  {TR('col_invested')}: <b>{_fmt(total_invested)}</b>  |  "
                 f"{TR('col_current')}: <b>{_fmt(total_current)}</b>  |  "
-                f"Gewinn/Verlust: <b><span style='color:{color}'>{sign}{_fmt(abs(total_pnl))} ({sign}{total_pnl_pct:.1f}%)</span></b>"
+                f"Gewinn/Verlust: <b><span style='color:{color}'>{'+' if total_pnl >= 0 else '-'}{_fmt(abs(total_pnl))} ({sign}{total_pnl_pct:.1f}%)</span></b>"
             )
         else:
             self.total_label.setText(TR("lbl_total_no_positions"))
@@ -31220,12 +31230,11 @@ class StockMonitorApp(QMainWindow):
         ai_info = QTextBrowser()
         ai_info.setOpenExternalLinks(True)
         ai_info.setMaximumHeight(260)
-        from PyQt6.QtGui import QPalette as _QPalette_set
-        _dm_set = QApplication.palette().color(_QPalette_set.ColorRole.Window).lightness() < 128
+        _dm_set = theme.is_dark()
         ai_info.setStyleSheet(
             "background:#1e2a1e; border-radius:6px; font-size:12px; color:#cdd6f4;" if _dm_set
             else "background:#f0fff0; border-radius:6px; font-size:12px;")
-        ai_info.setHtml(TR("gemini_info_html"))
+        ai_info.setHtml(theme.html(TR("gemini_info_html")))
         ai_lay.addWidget(ai_info)
 
         ai_form = QFormLayout()
@@ -31248,7 +31257,7 @@ class StockMonitorApp(QMainWindow):
         ai_lay.addWidget(ai_status)
 
         ai_web_btn = QPushButton(TR("btn_google_ai_web"))
-        ai_web_btn.setStyleSheet("color:#27ae60; font-weight:bold;" if _dm_set else "color:#1e8449; font-weight:bold;")
+        ai_web_btn.setStyleSheet(f"color:{theme.color('button_green_text')}; font-weight:bold;")
         ai_web_btn.clicked.connect(lambda: QDesktopServices.openUrl(QUrl("https://aistudio.google.com/apikey")))
         ai_lay.addWidget(ai_web_btn)
         ai_lay.addStretch()
@@ -31312,12 +31321,12 @@ class StockMonitorApp(QMainWindow):
             QComboBox as _QCB_lang,
         )
         from PyQt6.QtCore import Qt
-        from PyQt6.QtGui import QFontDatabase as _QFDB_help, QFont as _QFontToc, QColor as _QColorToc, QPalette as _QPalette_help
+        from PyQt6.QtGui import QFontDatabase as _QFDB_help, QFont as _QFontToc, QColor as _QColorToc
         from help_texts import get_help
         from config import save_config, get_language
 
         # ── Dark mode detection ───────────────────────────────────────────
-        _dm_help = QApplication.palette().color(_QPalette_help.ColorRole.Window).lightness() < 128
+        _dm_help = theme.is_dark()
 
         # ── Current language & help data ──────────────────────────────────
         _current_lang = [get_language()]   # list so closure can mutate it
@@ -31414,12 +31423,8 @@ class StockMonitorApp(QMainWindow):
                         _fsep.setPointSize(8)
                     _fsep.setBold(True)
                     _item.setFont(_fsep)
-                    if _dm_help:
-                        _item.setForeground(_QColorToc("#89b4fa"))
-                        _item.setBackground(_QColorToc("#1a3a5c"))
-                    else:
-                        _item.setForeground(_QColorToc("#2c3e50"))
-                        _item.setBackground(_QColorToc("#dce8f5"))
+                    _item.setForeground(_QColorToc(theme.color("toc_text")))
+                    _item.setBackground(_QColorToc(theme.color("toc_bg")))
                 toc.addItem(_item)
 
         _populate_toc(_load_help()["toc_items"])
@@ -32188,7 +32193,7 @@ class StockMonitorApp(QMainWindow):
         lay.addWidget(prog)
         size_lbl = QLabel("")
         size_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        size_lbl.setStyleSheet("color: #666; font-size: 10px;")
+        size_lbl.setStyleSheet(f"color: {theme.color('text_muted')}; font-size: 10px;")
         lay.addWidget(size_lbl)
         prog_dlg.show()
 
@@ -32285,7 +32290,7 @@ class StockMonitorApp(QMainWindow):
         lay.addWidget(prog)
         size_lbl = QLabel("")
         size_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        size_lbl.setStyleSheet("color: #666; font-size: 10px;")
+        size_lbl.setStyleSheet(f"color: {theme.color('text_muted')}; font-size: 10px;")
         lay.addWidget(size_lbl)
         prog_dlg.show()
 
@@ -32696,13 +32701,13 @@ class StockMonitorApp(QMainWindow):
         # App-Version
         app_grp = QFrame()
         app_grp.setStyleSheet(
-            "QFrame{background:#f0f4f8; border-radius:7px; padding:4px;}")
+            f"QFrame{{background:{theme.color('card_bg')}; border-radius:7px; padding:4px;}}")
         app_lay = QVBoxLayout(app_grp)
         app_lay.setSpacing(6)
         app_lay.setContentsMargins(12, 8, 12, 8)
-        app_hdr = QLabel(f"<b>Stock Monitor</b>  <span style='color:#888;'>(installiert: v{APP_VERSION})</span>")
+        app_hdr = QLabel(f"<b>Stock Monitor</b>  <span style='color:{theme.color('text_dim')};'>(installiert: v{APP_VERSION})</span>")
         app_lay.addWidget(app_hdr)
-        app_status_lbl = QLabel(f"<span style='color:#888;'>{TR('lbl_update_checking_app')}</span>")
+        app_status_lbl = QLabel(f"<span style='color:{theme.color('text_dim')};'>{TR('lbl_update_checking_app')}</span>")
         app_status_lbl.setWordWrap(True)
         app_lay.addWidget(app_status_lbl)
 
@@ -32720,7 +32725,7 @@ class StockMonitorApp(QMainWindow):
         # yfinance-Version
         yf_grp = QFrame()
         yf_grp.setStyleSheet(
-            "QFrame{background:#f0f4f8; border-radius:7px; padding:4px;}")
+            f"QFrame{{background:{theme.color('card_bg')}; border-radius:7px; padding:4px;}}")
         yf_lay = QVBoxLayout(yf_grp)
         yf_lay.setSpacing(6)
         yf_lay.setContentsMargins(12, 8, 12, 8)
@@ -32728,7 +32733,7 @@ class StockMonitorApp(QMainWindow):
             _yf_installed = self._get_yfinance_installed_version()
         except Exception:
             _yf_installed = "?"
-        yf_hdr = QLabel(f"<b>yfinance</b>  <span style='color:#888;'>(installiert: {_yf_installed})</span>")
+        yf_hdr = QLabel(f"<b>yfinance</b>  <span style='color:{theme.color('text_dim')};'>(installiert: {_yf_installed})</span>")
         yf_lay.addWidget(yf_hdr)
         _in_flatpak    = os.path.exists('/.flatpak-info')
         _is_frozen     = getattr(sys, 'frozen', False)
@@ -32736,7 +32741,7 @@ class StockMonitorApp(QMainWindow):
         if _in_flatpak:
             _yf_initial = f"<span style='color:#27ae60;'>{TR('lbl_yf_flatpak_managed')}</span>"
         else:
-            _yf_initial = f"<span style='color:#888;'>{TR('lbl_update_checking_yf')}</span>"
+            _yf_initial = f"<span style='color:{theme.color('text_dim')};'>{TR('lbl_update_checking_yf')}</span>"
         yf_status_lbl = QLabel(_yf_initial)
         yf_status_lbl.setWordWrap(True)
         yf_lay.addWidget(yf_status_lbl)
@@ -32756,11 +32761,11 @@ class StockMonitorApp(QMainWindow):
         recheck_btn.setStyleSheet("padding:3px 14px;")
 
         def _run_checks():
-            app_status_lbl.setText(f"<span style='color:#888;'>{TR('lbl_update_checking_app')}</span>")
+            app_status_lbl.setText(f"<span style='color:{theme.color('text_dim')};'>{TR('lbl_update_checking_app')}</span>")
             if _in_flatpak:
                 yf_status_lbl.setText(f"<span style='color:#27ae60;'>{TR('lbl_yf_flatpak_managed')}</span>")
             else:
-                yf_status_lbl.setText(f"<span style='color:#888;'>{TR('lbl_update_checking_yf')}</span>")
+                yf_status_lbl.setText(f"<span style='color:{theme.color('text_dim')};'>{TR('lbl_update_checking_yf')}</span>")
             app_update_btn.setVisible(False)
             recheck_btn.setEnabled(False)
 
@@ -32790,7 +32795,7 @@ class StockMonitorApp(QMainWindow):
                     )
                 else:
                     app_status_lbl.setText(
-                        f"<span style='color:#888;'>{TR('lbl_app_update_error')}</span>"
+                        f"<span style='color:{theme.color('text_dim')};'>{TR('lbl_app_update_error')}</span>"
                     )
 
             def _on_yf(result):
@@ -32810,7 +32815,7 @@ class StockMonitorApp(QMainWindow):
                         yf_status_lbl.setText(
                             f"<span style='color:#e67e00;'>"
                             + TR("lbl_yf_update_available", latest=latest, installed=installed)
-                            + f"</span><br><span style='color:#888;font-size:11px;'>"
+                            + f"</span><br><span style='color:{theme.color('text_dim')};font-size:11px;'>"
                             + TR("lbl_yf_toast_msg_flatpak", latest=latest, installed=installed).split("\n")[1]
                             + "</span>"
                         )
@@ -32821,7 +32826,7 @@ class StockMonitorApp(QMainWindow):
                         yf_status_lbl.setText(
                             f"<span style='color:#e67e00;'>"
                             + TR("lbl_yf_update_available", latest=latest, installed=installed)
-                            + f"</span><br><span style='color:#888;font-size:11px;'>"
+                            + f"</span><br><span style='color:{theme.color('text_dim')};font-size:11px;'>"
                             + TR("lbl_yf_toast_msg_managed", latest=latest, installed=installed).split("\n")[1]
                             + "</span>"
                         )
@@ -32843,7 +32848,7 @@ class StockMonitorApp(QMainWindow):
                             os.makedirs(user_lib, exist_ok=True)
                             yf_install_btn.setEnabled(False)
                             yf_status_lbl.setText(
-                                f"<span style='color:#888;'>⏳ yfinance=={_v} wird installiert...</span>"
+                                f"<span style='color:{theme.color('text_dim')};'>⏳ yfinance=={_v} wird installiert...</span>"
                             )
                             def _do():
                                 try:
@@ -32918,7 +32923,7 @@ class StockMonitorApp(QMainWindow):
                     )
                 else:
                     yf_status_lbl.setText(
-                        f"<span style='color:#888;'>{TR('lbl_yf_update_error')}</span>"
+                        f"<span style='color:{theme.color('text_dim')};'>{TR('lbl_yf_update_error')}</span>"
                     )
 
             # ── App-Worker ────────────────────────────────────────────────────
@@ -33035,7 +33040,7 @@ class StockMonitorApp(QMainWindow):
         lay.addWidget(pbar)
 
         status_lbl = QLabel(TR("lbl_update_connecting"))
-        status_lbl.setStyleSheet("color:#555; font-size:11px;")
+        status_lbl.setStyleSheet(f"color:{theme.color('text_hint')}; font-size:11px;")
         lay.addWidget(status_lbl)
 
         warn_lbl = QLabel(TR("lbl_update_warn_backup"))
@@ -33271,7 +33276,7 @@ class StockMonitorApp(QMainWindow):
         lay.addWidget(pbar)
 
         status_lbl = QLabel(TR("lbl_update_connecting"))
-        status_lbl.setStyleSheet("color:#555; font-size:11px;")
+        status_lbl.setStyleSheet(f"color:{theme.color('text_hint')}; font-size:11px;")
         lay.addWidget(status_lbl)
 
         sigs.progress_update.connect(
@@ -33443,7 +33448,7 @@ class StockMonitorApp(QMainWindow):
         lay.addWidget(pbar)
 
         status_lbl = QLabel(TR("lbl_update_connecting"))
-        status_lbl.setStyleSheet("color:#555; font-size:11px;")
+        status_lbl.setStyleSheet(f"color:{theme.color('text_hint')}; font-size:11px;")
         lay.addWidget(status_lbl)
 
         cancel_btn = QPushButton(TR("btn_cancel"))
@@ -33982,11 +33987,9 @@ class StockMonitorApp(QMainWindow):
         paypal_btn.clicked.connect(_open_paypal)
         info_col.addWidget(paypal_btn)
 
-        from PyQt6.QtGui import QPalette as _QPalette_don
-        _dm_don = QApplication.palette().color(_QPalette_don.ColorRole.Window).lightness() < 128
-        _iban_bg  = "#0d2a3d" if _dm_don else "#f0f7ff"
-        _iban_brd = "#4a90d9" if _dm_don else "#2980b9"
-        _iban_col = "#89b4fa" if _dm_don else "#1a3a5c"
+        _iban_bg  = theme.color("iban_bg")
+        _iban_brd = theme.color("iban_border")
+        _iban_col = theme.color("iban_text")
         iban_lbl = QLabel(
             "<b>Banküberweisung (CH):</b><br>"
             f"<span style='font-family:monospace; background:{_iban_bg}; "
@@ -34242,12 +34245,12 @@ class StockMonitorApp(QMainWindow):
 
         # ── Status-Zeile ──────────────────────────────────────────────────────
         status_row = QHBoxLayout()
-        count_lbl = QLabel(f"<span style='color:#555'>{len(self._watchlist_symbols)}/50 {TR('chart_stocks_count')}</span>")
+        count_lbl = QLabel(f"<span style='color:{theme.color('text_hint')}'>{len(self._watchlist_symbols)}/50 {TR('chart_stocks_count')}</span>")
         status_row.addWidget(count_lbl)
         status_row.addStretch()
         status_label = QLabel(TR("lbl_add_calc"))
         try:
-            status_label.setStyleSheet("color:#666; font-size:11px;")
+            status_label.setStyleSheet(f"color:{theme.color('text_muted')}; font-size:11px;")
             status_label.setTextFormat(Qt.TextFormat.RichText)
             status_label.setOpenExternalLinks(False)
             status_label.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse)
@@ -34272,7 +34275,7 @@ class StockMonitorApp(QMainWindow):
             for s in self._watchlist_symbols:
                 sym_list.addItem(s)
             count_lbl.setText(
-                f"<span style='color:#555'>{len(self._watchlist_symbols)}/50 {TR('chart_stocks_count')}</span>")
+                f"<span style='color:{theme.color('text_hint')}'>{len(self._watchlist_symbols)}/50 {TR('chart_stocks_count')}</span>")
 
         _WL_SFXS = ['.SW', '.DE', '.F', '.PA', '.L', '.MI', '.AS',
                     '.BR', '.MC', '.T', '.HK', '.AX', '.TO']
@@ -34350,7 +34353,7 @@ class StockMonitorApp(QMainWindow):
                             sugg.append(cand)
                 if sugg:
                     links = ", ".join(
-                        f"<a href='{c}' style='color:#1565c0; font-weight:bold;'>{c}</a>"
+                        f"<a href='{c}' style='color:{theme.color('link')}; font-weight:bold;'>{c}</a>"
                         for c in sugg[:5])
                     msg += "<br>" + TR("msg_watchlist_did_you_mean", links=links)
             else:
@@ -35210,8 +35213,6 @@ class StockMonitorApp(QMainWindow):
 
     def show_currency_converter(self):
         """Währungsrechner-Dialog"""
-        from PyQt6.QtGui import QPalette as _QPalette_curr
-        _dm_curr = QApplication.palette().color(_QPalette_curr.ColorRole.Window).lightness() < 128
 
         dialog = QDialog(self)
         dialog.setWindowTitle(TR("title_currency"))
@@ -35275,14 +35276,10 @@ class StockMonitorApp(QMainWindow):
         result_label.setFont(QFont("Arial", 16, QFont.Weight.Bold))
         result_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         result_label.setWordWrap(True)
-        if _dm_curr:
-            result_label.setStyleSheet(
-                "color: #7fc8f0; padding: 10px; background: #0d2a3d; border-radius: 6px;"
-            )
-        else:
-            result_label.setStyleSheet(
-                "color: #1a5276; padding: 10px; background: #eaf4fb; border-radius: 6px;"
-            )
+        result_label.setStyleSheet(
+            f"color: {theme.color('fx_result_text')}; padding: 10px; "
+            f"background: {theme.color('fx_result_bg')}; border-radius: 6px;"
+        )
         layout.addWidget(result_label)
 
         rate_label = QLabel("")
@@ -35472,7 +35469,7 @@ def _apply_dark_indicator_style(app):
     (SVG-Unterstützung ist in EXE/Flatpak nicht garantiert)."""
     from PyQt6.QtGui import QPalette as _QP, QPixmap, QPainter, QPen, QColor
     pal = app.palette()
-    if pal.color(_QP.ColorRole.Window).lightness() >= 128:
+    if not theme.is_dark():
         return
     import tempfile
     path = os.path.join(tempfile.gettempdir(), "stock_monitor_check_dark.png")

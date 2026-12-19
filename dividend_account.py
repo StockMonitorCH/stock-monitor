@@ -32,6 +32,7 @@ import sys
 import uuid
 from datetime import date, datetime, timedelta
 
+import theme
 from yf_quick import quick_info
 
 from PyQt6.QtCore import Qt, QObject, QThread, QDate, QTimer, pyqtSignal
@@ -712,11 +713,6 @@ def _num_item(text, value=None, color=None, bold=False):
     return it
 
 
-def _is_dark() -> bool:
-    from PyQt6.QtGui import QPalette
-    return QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
-
-
 def _center_on(dlg: QDialog, parent: QWidget, w_frac=0.5, h_frac=0.6):
     screen = ((parent.screen() if parent is not None else None)
               or QApplication.primaryScreen()).availableGeometry()
@@ -907,10 +903,10 @@ class SetupDialog(QDialog):
         self.setWindowTitle(T("title_setup"))
         self.setMinimumWidth(560)
         ts = trade_settings(acc)
-        muted = "#9aa5b1" if _is_dark() else "#6c7a89"
+        muted = theme.color("text_muted_blue")
         lay = QVBoxLayout(self)
         intro = QLabel(T("lbl_setup_intro")); intro.setWordWrap(True)
-        bg = "#0d2a3d" if _is_dark() else "#EBF5FB"
+        bg = theme.color("info_bg")
         intro.setStyleSheet(f"background:{bg}; border-radius:6px; padding:8px 12px;")
         lay.addWidget(intro)
 
@@ -1146,7 +1142,7 @@ class EntriesDialog(QDialog):
 
     def refresh(self):
         fmt = self._owner._fmt
-        neg = "#e74c3c" if _is_dark() else "#c0392b"
+        neg = theme.color("loss_account")
         rows = self._rows()
         self.table.setRowCount(len(rows))
         for r, (e, bal) in enumerate(rows):
@@ -1345,7 +1341,6 @@ class DividendAccountDialog(QDialog):
         vrow = QHBoxLayout()
         self._view_btns = {}
         grp = QButtonGroup(self); grp.setExclusive(True)
-        dark = _is_dark()
         sel_bg = "#2980b9"
         for v, key in ((VIEW_DIV, "view_div"), (VIEW_ALL, "view_all")):
             b = QPushButton(T(key)); b.setCheckable(True)
@@ -1375,7 +1370,7 @@ class DividendAccountDialog(QDialog):
         self.tabs.currentChanged.connect(self._on_tab)
 
         self.info = QLabel(T("info")); self.info.setWordWrap(True)
-        bg = "#0d2a3d" if dark else "#EBF5FB"
+        bg = theme.color("info_bg")
         self.info.setStyleSheet(f"background:{bg}; border-radius:6px; padding:8px 14px; font-size:12px;")
         lay.addWidget(self.info)
 
@@ -1579,7 +1574,7 @@ class DividendAccountDialog(QDialog):
 
     def refresh(self):
         fmt = self._fmt
-        neg = "#e74c3c" if _is_dark() else "#c0392b"
+        neg = theme.color("loss_account")
         if self.view == VIEW_ALL:
             self._trades, self._trades_missing = trade_entries(
                 self._portfolio, self.account, self._known_cur)

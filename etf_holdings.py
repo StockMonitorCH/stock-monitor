@@ -7,6 +7,8 @@ Primärquelle: yfinance funds_data (deckt die meisten US-ETFs ab).
 
 from __future__ import annotations
 
+import theme
+
 
 # ── Sektor-Übersetzung (Englisch → Deutsch) ──────────────────────────────────
 _SECTOR_DE: dict[str, str] = {
@@ -153,7 +155,7 @@ def show_etf_holdings_dialog(symbol: str, parent=None) -> None:
         QScrollArea, QWidget, QProgressBar, QApplication, QSizePolicy,
     )
     from PyQt6.QtCore import Qt, QThread, pyqtSignal
-    from PyQt6.QtGui import QFont, QPalette, QColor
+    from PyQt6.QtGui import QFont, QColor
 
     try:
         from translations import TR
@@ -164,7 +166,7 @@ def show_etf_holdings_dialog(symbol: str, parent=None) -> None:
     # ── Bildschirmgrösse & Dark-Mode ─────────────────────────────────────────
     screen  = QApplication.primaryScreen().availableGeometry()
     is_fhd  = screen.width() <= 1920
-    dm      = QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
+    dm      = theme.is_dark()
 
     dlg_w = int(screen.width()  * (0.72 if is_fhd else 0.60))
     dlg_h = int(screen.height() * (0.82 if is_fhd else 0.75))
@@ -172,22 +174,7 @@ def show_etf_holdings_dialog(symbol: str, parent=None) -> None:
     dlg_h = max(560, min(dlg_h, 1000))
 
     # ── Farben ───────────────────────────────────────────────────────────────
-    C = {
-        "bg":         "#1e1e2e" if dm else "#f8f9fa",
-        "card":       "#2a2a3e" if dm else "#ffffff",
-        "border":     "#3a3a5c" if dm else "#dee2e6",
-        "text":       "#cdd6f4" if dm else "#212529",
-        "text_dim":   "#a6adc8" if dm else "#6c757d",
-        "accent":     "#89b4fa" if dm else "#0d6efd",
-        "header_bg":  "#313244" if dm else "#e9ecef",
-        "row_alt":    "#252535" if dm else "#f8f9fa",
-        "bar_fill":   "#89b4fa" if dm else "#0d6efd",
-        "bar_bg":     "#3a3a5c" if dm else "#dee2e6",
-        "tag_etf_bg": "#1e3a5f" if dm else "#cfe2ff",
-        "tag_etf_fg": "#89b4fa" if dm else "#084298",
-        "tag_mf_bg":  "#1e3f2e" if dm else "#d1e7dd",
-        "tag_mf_fg":  "#a6e3a1" if dm else "#0a3622",
-    }
+    C = theme.palette("etf", dm)
 
     # ── Lade-Dialog ──────────────────────────────────────────────────────────
     dlg = QDialog(parent)
@@ -227,8 +214,8 @@ def show_etf_holdings_dialog(symbol: str, parent=None) -> None:
         err_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         err_lbl.setWordWrap(True)
         err_lbl.setStyleSheet(
-            f"font-size: 13px; color: {'#f38ba8' if dm else '#842029'}; "
-            f"background: {'#3e1a1e' if dm else '#f8d7da'}; "
+            f"font-size: 13px; color: {C['error_fg']}; "
+            f"background: {C['error_bg']}; "
             "border-radius: 6px; padding: 20px;"
         )
         outer.addWidget(err_lbl)
@@ -275,7 +262,7 @@ def show_etf_holdings_dialog(symbol: str, parent=None) -> None:
         meta_parts.append(f"⚙️  TER: {meta['expense_ratio'] * 100:.2f}%")
     if meta.get("ytd_return") is not None:
         ytd = meta["ytd_return"] * 100
-        color = "#a6e3a1" if dm else "#198754" if ytd >= 0 else "#f38ba8" if dm else "#dc3545"
+        color = C["gain"] if ytd >= 0 else C["loss"]
         sign  = "+" if ytd >= 0 else ""
         meta_parts.append(f'<span style="color:{color}">📈 YTD: {sign}{ytd:.1f}%</span>')
     if meta.get("category"):
@@ -295,8 +282,8 @@ def show_etf_holdings_dialog(symbol: str, parent=None) -> None:
         no_data.setAlignment(Qt.AlignmentFlag.AlignCenter)
         no_data.setWordWrap(True)
         no_data.setStyleSheet(
-            f"font-size: 13px; color: {'#f9e2af' if dm else '#664d03'}; "
-            f"background: {'#3e2e0a' if dm else '#fff3cd'}; "
+            f"font-size: 13px; color: {C['warn_fg']}; "
+            f"background: {C['warn_bg']}; "
             "border-radius: 6px; padding: 20px;"
         )
         outer.addWidget(no_data)

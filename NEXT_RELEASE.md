@@ -1,8 +1,8 @@
 # Nächstes Release – Änderungsprotokoll
 
-> Diese Datei sammelt alle Änderungen seit v5.11.1 für die GitHub-Release-Beschreibung (geplant: v5.11.2).
+> Diese Datei sammelt alle Änderungen seit v5.11.2 für die GitHub-Release-Beschreibung (geplant: v5.12.0).
 > Bitte ergänzen, sobald neue Features / Fixes fertig sind.
-> Inhalt von v5.11.1: siehe CHANGELOG.md bzw. git-Historie dieser Datei.
+> Inhalt von v5.11.2: siehe CHANGELOG.md bzw. git-Historie dieser Datei.
 
 ---
 
@@ -20,7 +20,14 @@
 
 ## Bug-Fixes
 
-- **Portfolio-Übersicht: Buttons flackerten (4K mit Skalierung)** – Auf grossen Bildschirmen mit Skalierung (z.B. 32" 4K mit 150 %) sprang der Button „Konto“ in der zweiten Button-Reihe ständig hin und her, und alle Portfolio-Fenster flackerten. Die Ausrichtung unter „Dividenden“ bleibt jetzt im verfügbaren Platz und kommt sofort zur Ruhe.
+- **Portfolio-Übersicht: abgeschnittene Button-Beschriftungen (4K mit 150 % Skalierung)** – Auf Bildschirmen mit 2048 bis 2999 px logischer Breite (z.B. 27"/32" 4K mit 150 %, WQHD) war die obere Button-Zeile zu voll, Beschriftungen wie „Portfolio-Performance“ oder „AI-Balance“ waren abgeschnitten. Die Buttons sind jetzt auf zwei Zeilen verteilt und vollständig lesbar. Full HD und 4K mit 100 % bleiben unverändert.
+- **Portfolio-Übersicht: zu breit bei Full HD mit Skalierung** – Bei 125 % und 150 % (1536 bzw. 1280 px) und auf kleinen Laptops ragte die Übersicht rechts über den Bildschirm hinaus, samt „Schliessen“. Buttons, Tabellenspalten und Summenzeile passen sich jetzt an. Full HD mit 100 % bleibt unverändert.
+- **Fehlendes Minuszeichen bei Verlusten** – In der Portfolio-Übersicht (Spalte G&V, Summenzeile, Export) sowie bei der Differenz in AI-Balance und Rebalancing waren negative Beträge nur rot, ohne Minus.
+- **macOS: Text mit grossen Abständen** – In mehreren Fenstern wurden Beschriftungen und Zahlen mit der Emoji-Schrift gezeichnet („4 1 . 0“). Die Emoji-Schrift wird auf dem Mac jetzt überall nur noch für Emojis verwendet.
+- **Dark Mode: schlecht lesbare Stellen** – Im Update-Fenster, in den Finanzdaten (Tabellenkopf), im Portfolio-Vergleich und im Dividendenkalender stand weisse Schrift auf hellem Grund. Statuszeilen, Titel, Steuerbeträge sowie Gewinn-/Verlustzahlen waren zu dunkel. Alles ist jetzt gut lesbar, der helle Modus bleibt unverändert.
+- **Stresstest: Beschriftung „Tiefpunkt“** – wurde von der Kurve überdeckt. Sie steht jetzt frei unter dem Tiefpunkt.
+- **ETF-Holdings: YTD im Dark Mode** – ein negatives YTD wurde grün statt rot angezeigt.
+- **Spaltentitel „G&V“** – wurde in der Portfolio-Übersicht als „GV“ angezeigt (englisch „P&L“ als „PL“).
 
 ---
 
@@ -53,8 +60,10 @@
 ## Ideen / Backlog
 
 - [ ] Steuerauszug mit echtem Portfolio prüfen (CH-Saldo per heute vs. Konto-Fenster, DE/AT/US-Reiter „Realisierte Gewinne“). Formularfeld-Nummern (Anlage KAP 20/23, E1kv KZ 994/892) vor Release gegen aktuelle Formulare prüfen.
-- [ ] **Priorität v5.12.0** – 4K mit 150 % Skalierung (2560 px logisch, Normalfall bei 27"/32" 4K): Übersicht nutzt das 4K-Button-Layout, das dafür zu eng ist → Button-Beschriftungen abgeschnitten (auch Linux/KDE 150 %, v5.11.1), unter Windows zusätzlich Flackern (behoben in 5.11.2). Weiche nach logischer Breite: bis ~2000 Full HD, ~2000–3000 mittleres Layout, ab ~3000 heutiges 4K-Layout (zusammen mit Bildschirm-Helfern). Testen: KDE-Skalierung auf 150 % stellen. Screenshot 18.12. (KDE 150 %): Zeile 1 abgeschnitten (Portfolio-Performance, Performance-Vergleich, Branchen-/Regionen-Verteilung, AI-Balance, je wenige px), Zeile 2 hat ~220 px Lücke zwischen Konto und Korrelation → Schnelllösung: AI-Balance in Zeile 2 vor Korrelation, Trennstrich „|“ nach Akt. weglassen.
-- [ ] Full HD: neue Button-Anordnung der Übersicht (Konto neben Dividenden, Korrelation in Zeile 2) am echten Bildschirm prüfen, auch mit 125 % Skalierung.
+- [x] 4K mit 150 % Skalierung: mittleres Button-Layout der Übersicht (< 2400 px Full-HD-Layout, 2400–2999 zwei Zeilen mit vollen Beschriftungen, ab 3000 4K-Layout). Virtuell gemessen (DE/EN, 1920–3840 px).
+- [ ] macOS: Schriftkorrektur auf dem MacBook prüfen (Portfolio-Administration, Dividenden, Konto, Screener, Aktienbewertung, Steuern, Hauptfenster): keine grossen Abstände, Emojis farbig.
+- [ ] Mittleres Button-Layout am echten Bildschirm prüfen (KDE 150 %, Windows 150 %).
+- [ ] Full HD: Übersicht am echten Bildschirm prüfen, mit 100 %, 125 % (zwei Button-Zeilen) und 150 % (drei Button-Zeilen, schmalere Spalten). Virtuell gemessen: 1280–1600 px, DE/EN.
 - [ ] Swissquote-Import: Kapitalerhöhung/Bezugsrechte (z.B. Credit Suisse 2022: „Ausgabe von Anrechten“, „Kapitalerhöhung“) werden nicht als Wertschriften importiert → Abgleich zeigt CHF −90.30. Nur umsetzen, falls es bei aktuellen Titeln wieder vorkommt.
 - [ ] Generischer CSV-Import: Kontobewegungen (Einzahlung, Zinsen, Gebühren) per Schlüsselwort + Spalte „Nettobetrag“ – sinnvoll erst zusammen mit einer Währungsspalte (siehe unten).
 - [ ] Februar 2027: `dividend_lists.json` nach S&P-Rebalancing (Ende Januar) erneut abgleichen; Kenvue-Übernahme, GPC-Aufspaltung beachten
@@ -63,6 +72,9 @@
 - [ ] Staking im Dividendenkonto / Steuerauszug: bewusst nicht umgesetzt (ca. 0.1 % des Portfolios, Swissquote-Steuerauszug ist massgebend). Falls doch: Ertrag zum Kurs am Zuflusstag, länderspezifische Regeln (CH Einkommen, AT erst bei Verkauf, DE Freigrenze) einzeln prüfen.
 - [ ] Analysten-Ampel: eigene Berechnung statt Yahoo-Label (gewichteter Mittelwert)
 - [ ] Stresstest Komplex: Zinserhöhungs-Szenario einbauen
-- [ ] (v5.12.0) Zentrales Dark-Mode-Theme `theme.py`: eine Dark-Erkennung, Farben nach Bedeutung (Zeile pessimistisch/optimistisch, positiv/negativ, Infobox, Trennlinie, Link) mit Hell-/Dunkel-Variante. Start mit exakt den heutigen Farben, ab dann für Neues verwenden, Bestehendes Fenster für Fenster beim Anfassen umstellen (ca. 720 feste Farben in stock_monitor.py). Optional: automatischer Dark-Mode-Kontrasttest.
+- [x] (v5.12.0) `theme.py`, Schritt 1 (19.12.2026): alle Dark-Abfragen zentral (`theme.is_dark()`), mehrfach genutzte Farbpaare zentral (`theme.color()`, `row_bg()`, `chart_colors()`, `mc_row_colors()`). Aussehen unverändert (Code-Vergleich Hell/Dunkel + Fenstertest alt/neu). Eingetragen in `meson.build` und `build_exe.bat`; beim Kopieren nach `Windows/` muss `theme.py` dabei sein.
+- [x] (v5.12.0) Dark Mode: Kontrast gemessen und schlecht lesbare Stellen behoben (19.12.2026). Am echten Bildschirm noch durchklicken, v.a. Übersicht, Portfolio-Vergleich mit Liniendiagramm, Update-Fenster.
+- [x] (v5.12.0) `theme.py`, Schritt 2 (19.12.2026): auch die einmaligen Farbpaare und Stil-Blöcke zentral; ETF-Fenster und PF-Bewertung als Farbsatz (`theme.palette()`). Bewusst lokal: berechnete Farbverläufe in `komplex.py` und Hilfe-CSS. Ursprünglicher Plan:
+- [x] (v5.12.0) Zentrales Dark-Mode-Theme `theme.py`: eine Dark-Erkennung, Farben nach Bedeutung (Zeile pessimistisch/optimistisch, positiv/negativ, Infobox, Trennlinie, Link) mit Hell-/Dunkel-Variante. Start mit exakt den heutigen Farben, ab dann für Neues verwenden, Bestehendes Fenster für Fenster beim Anfassen umstellen (ca. 720 feste Farben in stock_monitor.py). Optional: automatischer Dark-Mode-Kontrasttest.
 - [ ] (später, nach theme.py) Zentraler Bildschirm-Helfer: verfügbare Fläche des Fensters + Grössenklassen (schmal < ~1600 / Full HD ≤ 1920 / WQHD ≤ 2560, auch 4K 150 % / 4K > 2560, logische Pixel). Heute ca. 60 eigene Abfragen mit uneinheitlichen Grenzen (`_is_fullhd` mal ≤ 1920, mal ≤ 2560) und teils `primaryScreen().geometry()` statt Fenster-Bildschirm ohne Taskleiste. Erster Schritt ohne Verhaltensänderung (jede Stelle behält ihre Grenze), danach vereinheitlichen; langfristig „messen und umbrechen“ statt fester Klassen. Pro Fenster testen: Full HD 100/125/150 %, WQHD, 4K 100/150 %.
   - **Regel für beide:** Umstellen darf das Aussehen nicht ändern. Einen zentralen Wert (Farbe, Grenze) erst ändern, wenn alle Fenster, die ihn nutzen, umgestellt sind – sonst sehen umgestellte und alte Fenster unterschiedlich aus.

@@ -31,6 +31,7 @@ import logging as _logging
 import sys
 from datetime import date, datetime, timedelta
 
+import theme
 from yf_quick import quick_info
 
 from PyQt6.QtCore import Qt, QThread, pyqtSignal
@@ -493,19 +494,11 @@ def rows_for_period(closed, base, known_cur=None, account=None, lo=None, hi=None
 #  UI
 # ══════════════════════════════════════════════════════════════════════════════
 
-def _is_dark() -> bool:
-    from PyQt6.QtGui import QPalette
-    return QApplication.palette().color(QPalette.ColorRole.Window).lightness() < 128
-
-
 def _colors():
-    if _is_dark():
-        return {"pos": "#2ecc71", "neg": "#ff6b6b", "muted": "#9aa5b1",
-                "info_bg": "#0d2a3d", "sum_bg": "#1e2535", "sum_border": "#2a3a50",
-                "warn": "#f0b429"}
-    return {"pos": "#1e8449", "neg": "#c0392b", "muted": "#6c7a89",
-            "info_bg": "#EBF5FB", "sum_bg": "#f8f9fa", "sum_border": "#dee2e6",
-            "warn": "#b9770e"}
+    return {key: theme.color(name) for key, name in (
+        ("pos", "gain"), ("neg", "loss"), ("muted", "text_muted_blue"),
+        ("info_bg", "info_bg"), ("sum_bg", "summary_bg"),
+        ("sum_border", "summary_border"), ("warn", "warn_text"))}
 
 
 def _emoji_font(widget, size=10):
