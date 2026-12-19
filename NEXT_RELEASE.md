@@ -48,7 +48,7 @@
 ## Status
 - v5.11.1 released am 18.12.2026 (Tag `v5.11.1` = Commit ad8d36ad), Update-Test 5.11.0 → 5.11.1 erfolgreich
 - v5.11.2 released am 18.12.2026 (Tag `v5.11.2` = Commit 557b1bee), Update-Test 5.11.1 → 5.11.2 erfolgreich, Homepage hochgeladen
-- v5.12.0 released am 19.12.2026 (Tag `v5.12.0` = Commit 11809be3), Prüfsummen verglichen. Offen: Update-Test 5.11.2 → 5.12.0, Homepage hochladen
+- v5.12.0 released am 19.12.2026 (Tag `v5.12.0` = Commit 11809be3), Prüfsummen verglichen. Update-Test 5.11.2 → 5.12.0 erfolgreich, Homepage hochgeladen
 
 ## Release-Checkliste (am Release-Tag)
 - [x] Version 5.12.0 in `stock_monitor.py` (APP_VERSION) und `meson.build`
@@ -58,12 +58,12 @@
 - [x] Ordner `Windows/` vollständig füllen
 - [x] Windows-EXE bauen, ZIP mit `create_release_zip.bat` erstellen (keine Benutzerdateien im ZIP)
 - [x] DMG auf dem MacBook bauen (aus dem Ordner `Windows/`)
-- [ ] Flatpak bauen und kurz durchklicken
+- [x] Flatpak bauen und kurz durchklicken
 - [x] Commit, Tag, GitHub-Release zuerst als Entwurf, Prüfsummen vergleichen, dann veröffentlichen
 - [x] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release
 - [x] GitHub-Release-Text: neue Features zuerst, Verbesserungen, Bug-Fixes zuletzt
-- [ ] Update-Pfad testen (5.11.2 → 5.12.0)
-- [ ] Homepage hochladen, sobald das Release online ist
+- [x] Update-Pfad testen (5.11.2 → 5.12.0)
+- [x] Homepage hochladen, sobald das Release online ist
 
 ## Ideen / Backlog
 
