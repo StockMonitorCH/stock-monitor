@@ -54,7 +54,7 @@ def _set_demo_cutoff(active: bool) -> None:
     _DEMO_CUTOFF = "2026-03-31" if active else None
 
 # ── App-Versionierung ─────────────────────────────────────────────────────────
-APP_VERSION  = "5.11.2"                            # beim Release anpassen
+APP_VERSION  = "5.12.0"                            # beim Release anpassen
 GITHUB_REPO  = "StockMonitorCH/stock-monitor"     # GitHub-Repository
 
 # ── Portable-Modus ────────────────────────────────────────────────────────────
@@ -33184,7 +33184,10 @@ class StockMonitorApp(QMainWindow):
                             zip_url = asset.get("browser_download_url", "")
                         elif _name.endswith(".dmg"):
                             dmg_url = asset.get("browser_download_url", "")
-                    if latest != APP_VERSION:
+                    def _vtuple(v):
+                        try: return tuple(int(x) for x in v.split("."))
+                        except ValueError: return (0,)
+                    if _vtuple(latest) > _vtuple(APP_VERSION):   # nie eine ältere Version anbieten
                         return ("update_available", latest,
                                 data.get("html_url") or "",
                                 data.get("body") or "",

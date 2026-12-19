@@ -25,6 +25,7 @@
 - **Portfolio-Übersicht: abgeschnittene Button-Beschriftungen (4K mit 150 % Skalierung)** – Auf Bildschirmen mit 2048 bis 2999 px logischer Breite (z.B. 27"/32" 4K mit 150 %, WQHD) war die obere Button-Zeile zu voll, Beschriftungen wie „Portfolio-Performance“ oder „AI-Balance“ waren abgeschnitten. Die Buttons sind jetzt auf zwei Zeilen verteilt und vollständig lesbar. Full HD und 4K mit 100 % bleiben unverändert.
 - **Analysten-Ampel: falsches Gelb** – Aktien mit der Yahoo-Einstufung „underperform“ (z.B. Hapag-Lloyd) zeigten Gelb „Halten“ statt Rot, ebenso Titel ganz ohne Analysten-Daten. Ohne Daten leuchtet jetzt kein Licht. Der Text nennt nur noch die Analysten, die wirklich kaufen bzw. verkaufen empfehlen.
 - **Aktienbewertung: Abzug bei tiefem Kursziel** – Liegt das Analysten-Kursziel mehr als 15 % unter dem Kurs, gilt jetzt der vorgesehene stärkere Abzug (0.5 statt 0.25 Sterne bei der Analystenempfehlung).
+- **Update-Fenster: nie eine ältere Version anbieten** – „Nach Updates suchen“ meldete jede abweichende Version als Update, auch eine ältere.
 - **Chart-Kacheln: abgeschnittene Kürzel** – Längere Symbole wie SREN.SW oder NOVO-B.CO waren im Eingabefeld abgeschnitten (v.a. 4K mit 150 % und kleine Bildschirme). Das Feld richtet sich jetzt nach dem Kürzel, die Buttons behalten ihre Grösse; bei wenig Platz wird die Schrift im Feld etwas kleiner.
 - **Hauptfenster: abgeschnittene Kopfzeile bei Full HD mit 150 % Skalierung** – Auf schmalen Bildschirmen (unter 1500 px, z.B. Notebook mit 150 % oder 1366 px) waren Beschriftungen abgeschnitten und überlappten sich. Die Buttons sind dort jetzt auf drei Zeilen verteilt. Ab 1500 px bleibt alles unverändert.
 - **Portfolio-Übersicht: zu breit bei Full HD mit Skalierung** – Bei 125 % und 150 % (1536 bzw. 1280 px) und auf kleinen Laptops ragte die Übersicht rechts über den Bildschirm hinaus, samt „Schliessen“. Buttons, Tabellenspalten und Summenzeile passen sich jetzt an. Full HD mit 100 % bleibt unverändert.
@@ -46,22 +47,22 @@
 ## Status
 - v5.11.1 released am 18.12.2026 (Tag `v5.11.1` = Commit ad8d36ad), Update-Test 5.11.0 → 5.11.1 erfolgreich
 - v5.11.2 released am 18.12.2026 (Tag `v5.11.2` = Commit 557b1bee), Update-Test 5.11.1 → 5.11.2 erfolgreich, Homepage hochgeladen
-- Danach: v5.12.0 mit Dark-Mode-Theme (`theme.py`)
+- v5.12.0: Version am 19.12.2026 gesetzt, noch nicht veröffentlicht. Reihenfolge: dmg, Windows-EXE, Store, Flatpak
 
 ## Release-Checkliste (am Release-Tag)
-- [x] Version 5.11.2 in `stock_monitor.py` (APP_VERSION) und `meson.build`
-- [x] Version in Homepage (DE/EN)
-- [x] CHANGELOG
-- [x] metainfo.xml (2×, auch in `fp/`): neuer `<release>`-Eintrag mit Datum
-- [x] Ordner `Windows/` vollständig füllen
-- [x] Windows-EXE bauen, ZIP mit `create_release_zip.bat` erstellen (keine Benutzerdateien im ZIP)
-- [x] DMG auf dem MacBook bauen (aus dem Ordner `Windows/`)
-- [x] Flatpak bauen und kurz durchklicken
-- [x] Commit, Tag, GitHub-Release zuerst als Entwurf, Prüfsummen vergleichen, dann veröffentlichen
-- [x] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release
-- [x] GitHub-Release-Text: neue Features zuerst, Verbesserungen, Bug-Fixes zuletzt
-- [x] Update-Pfad testen (5.11.1 → 5.11.2)
-- [x] Homepage hochladen, sobald das Release online ist
+- [x] Version 5.12.0 in `stock_monitor.py` (APP_VERSION) und `meson.build`
+- [ ] Version in Homepage (DE/EN)
+- [ ] CHANGELOG
+- [ ] metainfo.xml (2×, auch in `fp/`): neuer `<release>`-Eintrag mit Datum
+- [ ] Ordner `Windows/` vollständig füllen
+- [ ] Windows-EXE bauen, ZIP mit `create_release_zip.bat` erstellen (keine Benutzerdateien im ZIP)
+- [ ] DMG auf dem MacBook bauen (aus dem Ordner `Windows/`)
+- [ ] Flatpak bauen und kurz durchklicken
+- [ ] Commit, Tag, GitHub-Release zuerst als Entwurf, Prüfsummen vergleichen, dann veröffentlichen
+- [ ] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release
+- [ ] GitHub-Release-Text: neue Features zuerst, Verbesserungen, Bug-Fixes zuletzt
+- [ ] Update-Pfad testen (5.11.2 → 5.12.0)
+- [ ] Homepage hochladen, sobald das Release online ist
 
 ## Ideen / Backlog
 
