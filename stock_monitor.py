@@ -28866,6 +28866,9 @@ class StockMonitorApp(QMainWindow):
             # === FULL HD: 2-ZEILEN HEADER ===
             header_container = QVBoxLayout()
             header_container.setSpacing(2)
+            # Schmale Bildschirme (Full HD mit 150 % = 1280 px, kleine Laptops 1366/1440 px):
+            # zwei Zeilen reichen nicht, Datei-/Portfolio-Buttons kommen in eine eigene Zeile.
+            _hd_narrow = screen.width() < 1500
 
             # Prüfe ob Emoji-Font verfügbar (Windows: Segoe UI Emoji, Linux: Noto Color Emoji)
             from PyQt6.QtGui import QFontDatabase
@@ -28941,31 +28944,36 @@ class StockMonitorApp(QMainWindow):
             excel_btn.clicked.connect(self.export_to_excel_with_chart)
             row1.addWidget(excel_btn)
 
-            row1.addWidget(QLabel("|"))
+            if _hd_narrow:
+                row_nav = QHBoxLayout()
+                row_nav.setSpacing(3)
+            else:
+                row_nav = row1
+                row1.addWidget(QLabel("|"))
 
             save_config_btn = _make_btn_hd(TR("btn_save_plain"), TR("btn_save_plain"), TR("tip_save_config"))
             save_config_btn.clicked.connect(self.save_config_dialog)
-            row1.addWidget(save_config_btn)
+            row_nav.addWidget(save_config_btn)
 
             load_config_btn = _make_btn_hd(TR("btn_load"), TR("btn_load"), TR("tip_load_config"))
             load_config_btn.clicked.connect(self.load_config_dialog)
-            row1.addWidget(load_config_btn)
+            row_nav.addWidget(load_config_btn)
 
             export_btn = _make_btn_hd(TR("btn_export2"), TR("btn_export2"), TR("tip_export_profile"))
             export_btn.clicked.connect(self.export_profile)
-            row1.addWidget(export_btn)
+            row_nav.addWidget(export_btn)
 
             import_btn = _make_btn_hd(TR("btn_import"), TR("btn_import"), TR("tip_import_profile"))
             import_btn.clicked.connect(self.import_profile)
-            row1.addWidget(import_btn)
+            row_nav.addWidget(import_btn)
 
             favorites_btn = _make_btn_hd(TR("btn_favorites"), TR("btn_favorites"), TR("tip_help"))
             favorites_btn.clicked.connect(self.open_favorites_dialog)
-            row1.addWidget(favorites_btn)
+            row_nav.addWidget(favorites_btn)
 
             portfolio_btn = _make_btn_hd(TR("btn_portfolio"), TR("btn_portfolio"), TR("tip_portfolio_view"))
             portfolio_btn.clicked.connect(self.open_portfolio_dialog)
-            row1.addWidget(portfolio_btn)
+            row_nav.addWidget(portfolio_btn)
 
             watchlist_btn_hd = _make_btn_hd(TR("btn_watchlist"), TR("btn_watchlist"), TR("tip_watchlist"))
             watchlist_btn_hd.clicked.connect(self.show_watchlist)
@@ -28989,6 +28997,8 @@ class StockMonitorApp(QMainWindow):
             row1.addWidget(about_btn)
             self._about_btn_hd = about_btn   # für Ausrichtung row2
             header_container.addLayout(row1)
+            if _hd_narrow:
+                header_container.addLayout(row_nav)
 
             # --- Zeile 2: Globale Chart-Optionen + Watchlist/Währung ---
             row2 = QHBoxLayout()
@@ -29031,11 +29041,16 @@ class StockMonitorApp(QMainWindow):
             self.auto_refresh_combo.currentTextChanged.connect(self.setup_timer)
             row2.addWidget(self.auto_refresh_combo)
 
-            row2.addWidget(QLabel("|"))
-            row2.addWidget(watchlist_btn_hd)
-            row2.addWidget(currency_btn)
+            # Rechter Teil: normalerweise in row2, auf schmalen Bildschirmen in row_nav
+            row_right = row_nav if _hd_narrow else row2
+            if _hd_narrow:
+                row2.addStretch()
+            else:
+                row2.addWidget(QLabel("|"))
+            row_right.addWidget(watchlist_btn_hd)
+            row_right.addWidget(currency_btn)
 
-            row2.addStretch()
+            row_right.addStretch()
 
             # Flaggen + Zahlenformat rechts in row2, bündig nach rechts
             from PyQt6.QtGui import QFontDatabase as _QFDB_hd
@@ -29043,9 +29058,9 @@ class StockMonitorApp(QMainWindow):
             for _fc in ["Segoe UI Emoji","Noto Color Emoji","Apple Color Emoji"]:
                 if _fc in _QFDB_hd.families(): _ef_hd = QFont(_fc, 11); break
             lang_de_btn = _make_flag_btn(_DE_FLAG_B64, "Deutsch", "DE")
-            row2.addWidget(lang_de_btn)
+            row_right.addWidget(lang_de_btn)
             lang_us_btn = _make_flag_btn(_US_FLAG_B64, "English (US)", "EN")
-            row2.addWidget(lang_us_btn)
+            row_right.addWidget(lang_us_btn)
             self._num_fmt_btn_hd = QPushButton("🔢 CH")
             self._num_fmt_btn_hd.setFixedHeight(24)
             self._num_fmt_btn_hd.setFixedWidth(62)
@@ -29066,7 +29081,7 @@ class StockMonitorApp(QMainWindow):
                             self._num_fmt_btn_4k.setText(f"🔢 {nxt}")
                         break
             self._num_fmt_btn_hd.clicked.connect(_cycle_num_fmt_hd)
-            row2.addWidget(self._num_fmt_btn_hd)
+            row_right.addWidget(self._num_fmt_btn_hd)
 
             # Datumsformat-Button (Full HD)
             _cur_df_hd = _app_config.get_date_format()
@@ -29082,7 +29097,7 @@ class StockMonitorApp(QMainWindow):
                 if hasattr(self, "_date_fmt_btn_4k"):
                     self._date_fmt_btn_4k.setText(f"📅 {_nxt}")
             self._date_fmt_btn_hd.clicked.connect(_cycle_date_fmt_hd)
-            row2.addWidget(self._date_fmt_btn_hd)
+            row_right.addWidget(self._date_fmt_btn_hd)
 
             header_container.addLayout(row2)
             separator = QFrame()
