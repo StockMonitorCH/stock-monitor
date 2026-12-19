@@ -7303,25 +7303,26 @@ class StockChartWidget(QFrame):
                     # FX-Abruf in Background-Thread – blockiert nicht den UI-Thread
                     _close_val = float(_last_close)
                     _cur       = currency
-                    _self_ref  = self
+                    _fx_sym    = self.symbol
                     class _FxWorker(QThread):
-                        done = pyqtSignal(float)
+                        done = pyqtSignal(str, float)
                         def run(self):
                             try:
-                                r = float(quick_info(yf.Ticker(f"{_cur}USD=X")).last_price)
-                                self.done.emit(_close_val * r)
+                                r = _fx_live_rate(_cur, 'USD')   # inkl. GBp, ZAc, ILA
+                                if r:
+                                    self.done.emit(_fx_sym, _close_val * r)
                             except Exception:
-                                self.done.emit(_close_val)
+                                pass
                     _fw = _FxWorker()
                     if not hasattr(self, '_fx_workers'):
                         self._fx_workers = []
                     self._fx_workers.append(_fw)
-                    _fw.done.connect(lambda usd: setattr(_self_ref, '_last_price_usd', usd))
+                    _fw.done.connect(self._on_price_usd, Qt.ConnectionType.QueuedConnection)
                     _fw.finished.connect(lambda _t=_fw: (_t.wait(), _t.deleteLater()))  # sicheres Cleanup: starke Ref via Lambda
                     _fw.finished.connect(lambda: self._fx_workers.remove(_fw)
                                          if _fw in self._fx_workers else None)
+                    self._last_price_usd = None  # bis der Wechselkurs da ist
                     _fw.start()
-                    self._last_price_usd = _close_val  # vorläufig ohne FX
             
             # Zeichnen
             self._redraw_chart()
@@ -7396,6 +7397,23 @@ class StockChartWidget(QFrame):
             axis.enableAutoSIPrefix(True)
         axis.picture = None
         axis.update()
+
+    def _on_price_usd(self, symbol, price_usd):
+        """Wechselkurs ist da: Kaufpreis-Linie und „Mein G&V“ nachzeichnen."""
+        if symbol != self.symbol:
+            return          # inzwischen anderes Symbol geladen
+        self._last_price_usd = price_usd
+        if self.avg_buy_price:
+            self._redraw_chart()
+
+    def _avg_buy_in_chart_currency(self, current_price):
+        """Durchschnittlicher Kaufpreis (USD) in Chart-Währung; None ohne Kaufpreis
+        oder solange der Wechselkurs fehlt."""
+        avg = self.avg_buy_price
+        price_usd = getattr(self, '_last_price_usd', None)
+        if not avg or avg <= 0 or not price_usd or price_usd <= 0 or not current_price > 0:
+            return None
+        return avg * current_price / price_usd
 
     def _redraw_chart(self, *args):
         """Zeichnet den Chart neu mit den gespeicherten Daten - kein Download."""
@@ -7514,16 +7532,9 @@ class StockChartWidget(QFrame):
 
             # Persönlicher G&V (nur wenn Chart aus Portfolio geöffnet wurde)
             personal_gnv_text = ""
-            _avg_buy_info = getattr(self, 'avg_buy_price', None)
-            if _avg_buy_info and _avg_buy_info > 0:
+            _avg_disp_info = self._avg_buy_in_chart_currency(current_price)
+            if _avg_disp_info:
                 try:
-                    # avg_buy_price in USD → in Chart-Währung umrechnen
-                    _price_usd_now = getattr(self, '_last_price_usd', None)
-                    if _price_usd_now and _price_usd_now > 0 and current_price > 0:
-                        _fx_info = current_price / _price_usd_now
-                    else:
-                        _fx_info = 1.0
-                    _avg_disp_info = _avg_buy_info * _fx_info
                     _gnv_pct = (current_price - _avg_disp_info) / _avg_disp_info * 100
                     _gnv_sign = "+" if _gnv_pct >= 0 else ""
                     _gnv_color = "#27ae60" if _gnv_pct >= 0 else theme.color("loss")
@@ -7661,14 +7672,8 @@ class StockChartWidget(QFrame):
                                      name=f'Ziel: {currency_symbol}{target_price:.2f}')
 
             # ── Kaufpreis-Linie (nur wenn avg_buy_price gesetzt, d.h. Portfolio-Chart) ──
-            _avg_buy = getattr(self, 'avg_buy_price', None)
-            if _avg_buy and _avg_buy > 0 and len(times_clean) > 0:
-                # Kaufpreis in Chart-Währung umrechnen (avg_buy_price ist in USD)
-                try:
-                    _fx_rate = current_price / price_usd if price_usd and price_usd > 0 else 1.0
-                except Exception:
-                    _fx_rate = 1.0
-                _avg_disp = _avg_buy * _fx_rate
+            _avg_disp = self._avg_buy_in_chart_currency(current_price)
+            if _avg_disp and len(times_clean) > 0:
                 avg_line = np.full(len(times_clean), _avg_disp)
                 _pnl_pct = (current_price - _avg_disp) / _avg_disp * 100 if _avg_disp > 0 else 0
                 _buy_color = (0, 160, 80) if _pnl_pct >= 0 else (180, 40, 40)
@@ -7682,10 +7687,7 @@ class StockChartWidget(QFrame):
             # ── Stop-Loss / eigener Zielkurs-Linien ────────────────────────
             _own_stop   = getattr(self, 'own_stop',   None)
             _own_target = getattr(self, 'own_target', None)
-            try:
-                _lim_fx = current_price / price_usd if price_usd and price_usd > 0 else 1.0
-            except Exception:
-                _lim_fx = 1.0
+            _lim_fx = 1.0   # Stop-Loss/Zielkurs werden in Chart-Währung eingegeben
             if _own_stop and _own_stop > 0 and len(times_clean) > 0:
                 _stop_disp = float(_own_stop) * _lim_fx
                 stop_line = np.full(len(times_clean), _stop_disp)
@@ -7790,14 +7792,9 @@ class StockChartWidget(QFrame):
             if target_price and target_price > 0:
                 y_min = min(y_min, target_price)
                 y_max = max(y_max, target_price)
-            if _avg_buy and _avg_buy > 0:
-                try:
-                    _fx_rate2 = current_price / price_usd if price_usd and price_usd > 0 else 1.0
-                    _avg_disp2 = _avg_buy * _fx_rate2
-                    y_min = min(y_min, _avg_disp2)
-                    y_max = max(y_max, _avg_disp2)
-                except Exception:
-                    pass
+            if _avg_disp:
+                y_min = min(y_min, _avg_disp)
+                y_max = max(y_max, _avg_disp)
             # BB-Bänder in Y-Bereich einbeziehen damit sie nicht abgeschnitten werden
             if getattr(self, 'bb_checkbox', None) and self.bb_checkbox.isChecked():
                 _bb_m, _bb_u, _bb_l = self.calculate_bollinger(prices_clean)

@@ -34,6 +34,7 @@
 - **Dark Mode: schlecht lesbare Stellen** – Im Update-Fenster, in den Finanzdaten (Tabellenkopf), im Portfolio-Vergleich und im Dividendenkalender stand weisse Schrift auf hellem Grund. Statuszeilen, Titel, Steuerbeträge sowie Gewinn-/Verlustzahlen waren zu dunkel. Alles ist jetzt gut lesbar, der helle Modus bleibt unverändert.
 - **Stresstest: Beschriftung „Tiefpunkt“** – wurde von der Kurve überdeckt. Sie steht jetzt frei unter dem Tiefpunkt.
 - **ETF-Holdings: YTD im Dark Mode** – ein negatives YTD wurde grün statt rot angezeigt.
+- **Chart aus dem Portfolio: falscher Kaufpreis bei Fremdwährungen** – Bei Aktien, die nicht in USD notieren (z.B. NESN.SW, SAP.DE), waren die Kaufpreis-Linie und „Mein G&V“ im Chart falsch, weil der Wechselkurs fehlte; bei Londoner Titeln in Pence (z.B. VOD.L) sogar um den Faktor 100. Beides stimmt jetzt und erscheint, sobald der Wechselkurs geladen ist.
 - **Spaltentitel „G&V“** – wurde in der Portfolio-Übersicht als „GV“ angezeigt (englisch „P&L“ als „PL“).
 
 ---
