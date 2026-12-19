@@ -2484,16 +2484,20 @@ class AnalystInfoDialog(QDialog):
             return
         before = analyst_data.mean(self.rating_previous)
         if before is None:
-            text = TR("lbl_rating_mean", now=f"{now:.1f}")
+            numbers = TR("lbl_rating_mean", now=f"{now:.1f}")
         else:
             # ab 0.1 Punkten gilt es als Veränderung; kleinerer Wert = positiver
             diff = round(now - before, 2)
-            trend = ("lbl_rating_better" if diff <= -0.1 else
-                     "lbl_rating_worse" if diff >= 0.1 else "lbl_rating_same")
-            text = TR("lbl_rating_mean_trend", before=f"{before:.1f}", now=f"{now:.1f}", trend=TR(trend))
-        label = QLabel(text)
+            trend = QLabel(TR("lbl_rating_better" if diff <= -0.1 else
+                              "lbl_rating_worse" if diff >= 0.1 else "lbl_rating_same"))
+            trend.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            trend.setWordWrap(True)
+            layout.addWidget(trend)
+            numbers = TR("lbl_rating_mean_trend", before=f"{before:.1f}", now=f"{now:.1f}")
+        label = QLabel(numbers)
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         label.setWordWrap(True)
+        label.setStyleSheet(f"color: {theme.color('text_muted')}; font-size: 11px;")
         label.setToolTip(TR("tip_rating_mean"))
         layout.addWidget(label)
 
