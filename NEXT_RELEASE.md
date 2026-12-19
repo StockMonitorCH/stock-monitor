@@ -48,25 +48,28 @@
 ## Status
 - v5.11.1 released am 18.12.2026 (Tag `v5.11.1` = Commit ad8d36ad), Update-Test 5.11.0 → 5.11.1 erfolgreich
 - v5.11.2 released am 18.12.2026 (Tag `v5.11.2` = Commit 557b1bee), Update-Test 5.11.1 → 5.11.2 erfolgreich, Homepage hochgeladen
-- v5.12.0: Version am 19.12.2026 gesetzt, noch nicht veröffentlicht. Reihenfolge: dmg, Windows-EXE, Store, Flatpak
+- v5.12.0 released am 19.12.2026 (Tag `v5.12.0` = Commit 11809be3), Prüfsummen verglichen. Offen: Update-Test 5.11.2 → 5.12.0, Homepage hochladen
 
 ## Release-Checkliste (am Release-Tag)
 - [x] Version 5.12.0 in `stock_monitor.py` (APP_VERSION) und `meson.build`
-- [ ] Version in Homepage (DE/EN)
+- [x] Version in Homepage (DE/EN)
 - [x] CHANGELOG
 - [x] metainfo.xml (2×, auch in `fp/`): neuer `<release>`-Eintrag mit Datum
 - [x] Ordner `Windows/` vollständig füllen
 - [x] Windows-EXE bauen, ZIP mit `create_release_zip.bat` erstellen (keine Benutzerdateien im ZIP)
 - [x] DMG auf dem MacBook bauen (aus dem Ordner `Windows/`)
 - [ ] Flatpak bauen und kurz durchklicken
-- [ ] Commit, Tag, GitHub-Release zuerst als Entwurf, Prüfsummen vergleichen, dann veröffentlichen
-- [ ] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release
-- [ ] GitHub-Release-Text: neue Features zuerst, Verbesserungen, Bug-Fixes zuletzt
+- [x] Commit, Tag, GitHub-Release zuerst als Entwurf, Prüfsummen vergleichen, dann veröffentlichen
+- [x] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release
+- [x] GitHub-Release-Text: neue Features zuerst, Verbesserungen, Bug-Fixes zuletzt
 - [ ] Update-Pfad testen (5.11.2 → 5.12.0)
 - [ ] Homepage hochladen, sobald das Release online ist
 
 ## Ideen / Backlog
 
+- [ ] Chart-Kachel zeigte „1 Jahr“, die Daten umfassten aber nur einen Monat (SREN.SW, AMD am 19.12.2026, nach „Anwenden“ richtig). Verdacht: Schliessen der Vollansicht übernimmt den Zeitraum ohne neu zu laden (`_sync_zoom_state_back`).
+- [ ] Portfolio-Chart: „Ø Kauf: nan“, wenn die letzte Kurszeile keinen Schlusskurs hat (`_on_data_ready`, `_last_close`).
+- [ ] Klären, ob `fp/sources/` (alte Kopie der App) noch gebraucht wird.
 - [ ] Steuerauszug mit echtem Portfolio prüfen (CH-Saldo per heute vs. Konto-Fenster, DE/AT/US-Reiter „Realisierte Gewinne“). Formularfeld-Nummern (Anlage KAP 20/23, E1kv KZ 994/892) vor Release gegen aktuelle Formulare prüfen.
 - [x] 4K mit 150 % Skalierung: mittleres Button-Layout der Übersicht (< 2400 px Full-HD-Layout, 2400–2999 zwei Zeilen mit vollen Beschriftungen, ab 3000 4K-Layout). Virtuell gemessen (DE/EN, 1920–3840 px).
 - [ ] macOS: Schriftkorrektur auf dem MacBook prüfen (Portfolio-Administration, Dividenden, Konto, Screener, Aktienbewertung, Steuern, Hauptfenster): keine grossen Abstände, Emojis farbig.
