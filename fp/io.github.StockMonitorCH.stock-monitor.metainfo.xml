@@ -60,6 +60,12 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="5.12.0" date="2026-12-19">
+      <description>
+        <p>New: analyst traffic light with vote distribution and comparison with 3 months ago, rating calculated from the analyst votes, current price below the target price. Improved: chart tiles show symbols and periods in full, larger magnifier in color. Fixes: wrong buy price line and P&amp;L in the portfolio chart for foreign currencies; truncated buttons and windows with display scaling (125 % and 150 %); missing minus sign for losses; hard-to-read text in dark mode.</p>
+        <p xml:lang="de">Neu: Analysten-Ampel mit Stimmenverteilung und Vergleich mit dem Stand vor 3 Monaten, Einstufung aus den Analysten-Stimmen berechnet, aktueller Kurs unter dem Zielkurs. Verbessert: Chart-Kacheln zeigen Kürzel und Zeitraum vollständig, grössere farbige Lupe. Fixes: falsche Kaufpreis-Linie und G&amp;V im Portfolio-Chart bei Fremdwährungen; abgeschnittene Buttons und Fenster bei Skalierung (125 % und 150 %); fehlendes Minuszeichen bei Verlusten; schlecht lesbare Stellen im Dark Mode.</p>
+      </description>
+    </release>
     <release version="5.11.2" date="2026-12-18">
       <description>
         <p>Fix: portfolio overview on large screens with display scaling (e.g. 32" 4K at 150 %): the buttons flickered continuously.</p>

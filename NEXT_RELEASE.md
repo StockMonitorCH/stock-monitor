@@ -53,11 +53,11 @@
 ## Release-Checkliste (am Release-Tag)
 - [x] Version 5.12.0 in `stock_monitor.py` (APP_VERSION) und `meson.build`
 - [ ] Version in Homepage (DE/EN)
-- [ ] CHANGELOG
-- [ ] metainfo.xml (2×, auch in `fp/`): neuer `<release>`-Eintrag mit Datum
-- [ ] Ordner `Windows/` vollständig füllen
-- [ ] Windows-EXE bauen, ZIP mit `create_release_zip.bat` erstellen (keine Benutzerdateien im ZIP)
-- [ ] DMG auf dem MacBook bauen (aus dem Ordner `Windows/`)
+- [x] CHANGELOG
+- [x] metainfo.xml (2×, auch in `fp/`): neuer `<release>`-Eintrag mit Datum
+- [x] Ordner `Windows/` vollständig füllen
+- [x] Windows-EXE bauen, ZIP mit `create_release_zip.bat` erstellen (keine Benutzerdateien im ZIP)
+- [x] DMG auf dem MacBook bauen (aus dem Ordner `Windows/`)
 - [ ] Flatpak bauen und kurz durchklicken
 - [ ] Commit, Tag, GitHub-Release zuerst als Entwurf, Prüfsummen vergleichen, dann veröffentlichen
 - [ ] `fp/io.github.StockMonitorCH.stock-monitor.yml`: `tag`/`commit` auf das neue Release

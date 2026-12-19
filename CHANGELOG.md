@@ -5,6 +5,37 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
+## [5.12.0] – 2026-12-19
+
+### Added
+
+- **Analyst traffic light with vote distribution** – the info window of a share now shows next to each light how many analysts give this rating, with bars and the figures from 3 months ago. Below it are the average rating (1 = strong buy, 5 = strong sell) and whether analysts have become more positive or more cautious. The current price is now shown below the target price.
+- **Rating calculated by the app** – traffic light, stock rating and AI Balance now all derive the rating from the analyst votes instead of taking over Yahoo's ready-made rating, which sometimes contradicts the votes (e.g. Intel: Yahoo "buy", 33 of 48 analysts "hold"). Individual ratings may change slightly as a result.
+
+### Changed
+
+- **Chart tiles: selection fields use the space better** – the period field adapts to the selected text, "Custom period" is fully readable from Full HD at 100 %. "★ Favorites" is only shortened if there really is not enough space.
+- **Magnifier for the name search** – larger and in color, in the charts and in the watchlist.
+
+### Fixed
+
+- **Chart from the portfolio: wrong buy price for foreign currencies** – for shares not quoted in USD (e.g. NESN.SW, SAP.DE), the buy price line and "My P&L" in the chart were wrong because the exchange rate was missing; for London shares in pence (e.g. VOD.L) even by a factor of 100. Both are now correct and appear as soon as the exchange rate has been loaded.
+- **Portfolio overview: truncated button labels (4K at 150 % scaling)** – on screens with a logical width of 2048 to 2999 px (e.g. 27"/32" 4K at 150 %, WQHD) the upper button row was too full. The buttons are now spread over two rows and fully readable. Full HD and 4K at 100 % unchanged.
+- **Portfolio overview: too wide on Full HD with scaling** – at 125 % and 150 % and on small laptops the overview extended beyond the right edge of the screen, including "Close". Buttons, table columns and the total row now adapt. Full HD at 100 % unchanged.
+- **Main window: truncated header on Full HD at 150 % scaling** – on narrow screens (below 1500 px) labels were cut off and overlapped. The buttons are now spread over three rows there. Unchanged from 1500 px.
+- **Chart tiles: truncated symbols** – longer symbols such as SREN.SW or NOVO-B.CO were cut off in the input field. The field now adapts to the symbol; if space is tight, the font in the field becomes slightly smaller.
+- **Analyst traffic light: wrong yellow** – shares rated "underperform" by Yahoo (e.g. Hapag-Lloyd) showed yellow "hold" instead of red, as did shares without any analyst data. Without data, no light is lit now. The text only counts the analysts who really recommend buying or selling.
+- **Stock rating: deduction for a low price target** – if the analyst price target is more than 15 % below the price, the intended larger deduction now applies (0.5 instead of 0.25 stars for the analyst recommendation).
+- **Missing minus sign for losses** – in the portfolio overview (P&L column, total row, export) and for the difference in AI Balance and rebalancing, negative amounts were only red, without a minus sign.
+- **Dark mode: hard-to-read text** – the update window, the financial data (table header), the portfolio comparison and the dividend calendar had white text on a light background; status lines, titles, tax amounts and profit/loss figures were too dark. Everything is now easy to read, light mode unchanged.
+- **macOS: text with wide gaps** – in several windows, labels and numbers were drawn with the emoji font ("4 1 . 0"). On the Mac, the emoji font is now only used for emojis.
+- **Update window: never offer an older version** – "Check for updates" reported every different version as an update, even an older one.
+- **Stress test: "Low point" label** – was covered by the curve and now stands clear below the low point.
+- **ETF holdings: YTD in dark mode** – a negative YTD was shown in green instead of red.
+- **Column title "P&L"** – was shown as "PL" in the portfolio overview.
+
+---
+
 ## [5.11.2] – 2026-12-18
 
 ### Fixed
