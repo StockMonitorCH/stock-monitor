@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, QThread, QRectF, QPointF
 from PyQt6.QtGui import QPainter, QColor, QBrush, QPen, QPolygonF
 
+import analyst_data
 from translations import TR
 
 
@@ -307,8 +308,8 @@ class StockRatingDialog(QDialog):
             return None
         bonus = (0.5  if upside_pct is not None and upside_pct >= 30  else
                  0.25 if upside_pct is not None and upside_pct >= 15  else
-                -0.25 if upside_pct is not None and upside_pct < 0   else
-                -0.5  if upside_pct is not None and upside_pct < -15 else 0.0)
+                -0.5  if upside_pct is not None and upside_pct < -15 else
+                -0.25 if upside_pct is not None and upside_pct < 0   else 0.0)
         return max(1.0, min(5.0, base + bonus))
 
     def _calc_overall(self):
@@ -514,9 +515,11 @@ class StockRatingDialog(QDialog):
         # ── Analystenempfehlung ───────────────────────────────────────────
         try:
             import yfinance as yf
-            info       = yf.Ticker(self.symbol).info
-            n_analysts = info.get('numberOfAnalystOpinions', 0) or 0
-            rec        = info.get('recommendationKey', 'none')
+            ticker     = yf.Ticker(self.symbol)
+            info       = ticker.info
+            rating     = analyst_data.load_rating(ticker, info)
+            n_analysts = rating.total
+            rec        = rating.key
             cur_price  = info.get('currentPrice') or info.get('regularMarketPrice')
             target     = info.get('targetMeanPrice') or tp
             upside_a   = ((target - cur_price) / cur_price * 100

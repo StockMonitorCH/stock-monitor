@@ -30,6 +30,7 @@ py_sources = [
   'realized_gains_translations.py',
   'yf_quick.py',
   'theme.py',
+  'analyst_data.py',
 ]
 
 install_data(py_sources,

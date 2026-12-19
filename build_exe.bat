@@ -85,6 +85,7 @@ for %%f in (
     realized_gains_translations.py
     yf_quick.py
     theme.py
+    analyst_data.py
 ) do (
     if not exist "%%f" (
         echo [FEHLER] Fehlende Datei: %%f
@@ -165,6 +166,7 @@ python -m PyInstaller ^
     --add-data "realized_gains_translations.py;." ^
     --add-data "yf_quick.py;." ^
     --add-data "theme.py;." ^
+    --add-data "analyst_data.py;." ^
     --hidden-import "PyQt6.QtCore" ^
     --hidden-import "PyQt6.QtGui" ^
     --hidden-import "PyQt6.QtWidgets" ^

@@ -40,6 +40,7 @@ os.environ.setdefault("CURL_CA_BUNDLE", certifi.where())
 os.environ.setdefault("REQUESTS_CA_BUNDLE", certifi.where())
 
 import yfinance as yf
+import analyst_data                   # Analysten-Einstufung aus der Stimmenverteilung
 import theme                          # zentrale Farben Hell-/Dunkelmodus
 from yf_quick import quick_info   # Ersatz für das veraltete Ticker.fast_info
 import pandas as pd
@@ -1557,8 +1558,11 @@ class AnalystInfoDialog(QDialog):
     """Dialog mit Analysten-Ampel, AI-Einschätzung und Fundamentaldaten"""
     
     def __init__(self, symbol, company_name, num_analysts, recommendation, target_price, current_price, 
-                 pe_ratio=None, forward_pe=None, week_52_high=None, week_52_low=None, avg_volume=None, currency='USD', parent=None):
+                 pe_ratio=None, forward_pe=None, week_52_high=None, week_52_low=None, avg_volume=None, currency='USD', parent=None,
+                 rating_counts=None, rating_previous=None):
         super().__init__(parent)
+        self.rating_counts = rating_counts        # Verteilung heute (stark kaufen … stark verkaufen)
+        self.rating_previous = rating_previous    # Verteilung vor 3 Monaten
         self.symbol = symbol
         self.company_name = company_name
         self.num_analysts = num_analysts
@@ -1637,10 +1641,10 @@ class AnalystInfoDialog(QDialog):
             'hold': 2,
             'sell': 1,
             'strong_sell': 0,
-            'none': 2  # Default: hold
         }
         
-        active_light = rec_to_light.get(self.recommendation, 2)
+        # Ohne Einstufung leuchtet kein Licht
+        active_light = rec_to_light.get(self.recommendation)
         
         # 5 Lichter von oben nach unten
         lights = [
@@ -1677,11 +1681,15 @@ class AnalystInfoDialog(QDialog):
             text_label.setAlignment(Qt.AlignmentFlag.AlignVCenter)
             light_layout.addWidget(text_label)
             
+            if self.rating_counts:
+                text_label.setFixedWidth(170)   # Balken aller Zeilen beginnen gleich
+                self._add_rating_bar(light_layout, 4 - idx, color)
             light_layout.addStretch()
             ampel_layout.addWidget(light_container)
         
         ampel_widget.setLayout(ampel_layout)
         layout.addWidget(ampel_widget)
+        self._add_rating_trend(layout)
         
         layout.addSpacing(20)
         
@@ -2440,6 +2448,55 @@ class AnalystInfoDialog(QDialog):
         QTimer.singleShot(80, _fetch)
         h_dlg.exec()
     
+    def _add_rating_bar(self, row, pos, color):
+        """Balken + Anzahl Analysten (heute, vor 3 Monaten) rechts neben einem Ampel-Licht."""
+        max_px = 150
+        count = self.rating_counts[pos]
+        holder = QWidget()
+        holder.setFixedWidth(max_px)
+        holder_layout = QHBoxLayout(holder)
+        holder_layout.setContentsMargins(0, 0, 0, 0)
+        if count:
+            bar = QFrame()
+            bar.setFixedSize(max(4, round(max_px * count / max(self.rating_counts))), 14)
+            bar.setStyleSheet(f"background-color: {color}; border-radius: 3px;")
+            holder_layout.addWidget(bar)
+        holder_layout.addStretch()
+        row.addWidget(holder)
+
+        count_label = QLabel(str(count))
+        count_label.setFont(QFont("Arial", 12, QFont.Weight.Bold))
+        count_label.setFixedWidth(34)
+        count_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(count_label)
+
+        if self.rating_previous:
+            prev_label = QLabel(TR("lbl_rating_before", n=self.rating_previous[pos]))
+            prev_label.setFont(QFont("Arial", 10))
+            prev_label.setStyleSheet(f"color: {theme.color('text_muted')};")
+            prev_label.setToolTip(TR("tip_rating_before"))
+            row.addWidget(prev_label)
+
+    def _add_rating_trend(self, layout):
+        """Zeile unter der Ampel: durchschnittliche Einstufung, heute gegen vor 3 Monaten."""
+        now = analyst_data.mean(self.rating_counts)
+        if now is None:
+            return
+        before = analyst_data.mean(self.rating_previous)
+        if before is None:
+            text = TR("lbl_rating_mean", now=f"{now:.1f}")
+        else:
+            # ab 0.1 Punkten gilt es als Veränderung; kleinerer Wert = positiver
+            diff = round(now - before, 2)
+            trend = ("lbl_rating_better" if diff <= -0.1 else
+                     "lbl_rating_worse" if diff >= 0.1 else "lbl_rating_same")
+            text = TR("lbl_rating_mean_trend", before=f"{before:.1f}", now=f"{now:.1f}", trend=TR(trend))
+        label = QLabel(text)
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        label.setWordWrap(True)
+        label.setToolTip(TR("tip_rating_mean"))
+        layout.addWidget(label)
+
     def get_ai_assessment(self):
         """Generiere AI-Einschätzung basierend auf den Daten"""
         if self.num_analysts == 0:
@@ -2447,6 +2504,11 @@ class AnalystInfoDialog(QDialog):
         
         # Basierend auf Empfehlung
         n = self.num_analysts
+        if self.rating_counts:
+            # Nur die Stimmen nennen, die wirklich kaufen bzw. verkaufen sagen
+            votes = (sum(self.rating_counts[:2]) if self.recommendation in ('strong_buy', 'buy')
+                     else sum(self.rating_counts[3:]))
+            n = TR("lbl_rating_n_of", n=votes, total=n)
         assessments = {
             'strong_buy': TR("ki_assessment_strong_buy", n=n),
             'buy':        TR("ki_assessment_buy",        n=n),
@@ -8453,8 +8515,9 @@ class StockChartWidget(QFrame):
             ticker = yf.Ticker(self.symbol)
             info   = ticker.info
 
-            num_analysts   = info.get('numberOfAnalystOpinions', 0) or 0
-            recommendation = info.get('recommendationKey', 'none')
+            rating         = analyst_data.load_rating(ticker, info)
+            num_analysts   = rating.total
+            recommendation = rating.key
             target_price   = info.get('targetMeanPrice')
             current_price  = info.get('currentPrice') or info.get('regularMarketPrice', 0)
             pe_ratio       = info.get('trailingPE')
@@ -8517,19 +8580,12 @@ class StockChartWidget(QFrame):
                                 recs = json.loads(r.read())
                             print(f"[Finnhub Analysten] {try_sym}: {len(recs) if recs else 0} Einträge", flush=True)
                             if recs:
-                                latest = recs[0]
-                                sb = latest.get('strongBuy', 0); b = latest.get('buy', 0)
-                                h  = latest.get('hold', 0);      s = latest.get('sell', 0)
-                                ss = latest.get('strongSell', 0)
-                                total = sb + b + h + s + ss
-                                if total > 0:
-                                    num_analysts = total
-                                    score = (sb*2 + b*1 + h*0 + s*-1 + ss*-2) / total
-                                    if score >= 1.2:    recommendation = 'strong_buy'
-                                    elif score >= 0.4:  recommendation = 'buy'
-                                    elif score >= -0.4: recommendation = 'hold'
-                                    elif score >= -1.2: recommendation = 'sell'
-                                    else:               recommendation = 'strong_sell'
+                                counts = analyst_data.counts_from(recs[0])   # neuester Monat zuerst
+                                if counts:
+                                    prev = analyst_data.counts_from(recs[3]) if len(recs) > 3 else None
+                                    rating = analyst_data.rating_from_counts(counts, prev)
+                                    num_analysts = total = rating.total
+                                    recommendation = rating.key
                                     fh_sym = try_sym
                                     print(f"[Finnhub Analysten] ✅ Gefunden bei {try_sym}: {total} Analysten, {recommendation}", flush=True)
                                     break
@@ -8572,7 +8628,9 @@ class StockChartWidget(QFrame):
                 week_52_low=week_52_low,
                 avg_volume=avg_volume,
                 currency=currency,
-                parent=self
+                parent=self,
+                rating_counts=rating.counts,
+                rating_previous=rating.previous
             )
             dialog.exec()
 
@@ -21868,19 +21926,17 @@ class PortfolioDialog(QMainWindow):
                     """Gibt (score 0..4, raw_text) zurück. 4=Strong Buy, 0=Strong Sell."""
                     try:
                         import yfinance as yf
-                        info = yf.Ticker(sym).info
-                        rec = info.get('recommendationKey', '') or ''
-                        rec = rec.lower()
+                        ticker = yf.Ticker(sym)
+                        info = ticker.info
+                        rating = analyst_data.load_rating(ticker, info)
+                        rec = '' if rating.key == 'none' else rating.key
                         score_map = {
-                            'strong_buy': 4.0, 'strongbuy': 4.0,
-                            'buy':        3.0,
-                            'hold':       2.0, 'neutral': 2.0,
-                            'underperform': 1.0,
-                            'sell':       0.0, 'strong_sell': 0.0, 'strongsell': 0.0,
+                            'strong_buy': 4.0, 'buy': 3.0, 'hold': 2.0,
+                            'sell': 1.0, 'strong_sell': 0.0,
                         }
                         score = score_map.get(rec)
                         # Zusätzlich: numberOfAnalystOpinions + targetMeanPrice
-                        n_analysts = info.get('numberOfAnalystOpinions', 0) or 0
+                        n_analysts = rating.total
                         target     = info.get('targetMeanPrice')
                         current    = info.get('currentPrice') or info.get('regularMarketPrice')
                         upside_txt = ""

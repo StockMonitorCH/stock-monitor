@@ -410,6 +410,9 @@ _HTML_DE = """
         <p>Klicke auf <b>i Info</b> in einem Chart:</p>
         <ul>
             <li>Analysten-Empfehlung (5-Stufen-Ampel: Stark Kaufen bis Stark Verkaufen)</li>
+            <li>Anzahl Analysten pro Stufe, heute und vor 3 Monaten, sowie die durchschnittliche Einstufung
+            (1 = Stark kaufen, 5 = Stark verkaufen). Die Ampel wird aus diesen Stimmen berechnet. Fehlen sie
+            (z.B. bei kleineren europäischen Aktien), gilt die Einstufung der Datenquelle.</li>
             <li>Zielkurs-Bandbreite (Min / Durchschnitt / Max)</li>
             <li>Beta, Alpha, Sharpe-Ratio auf einen Blick</li>
             <li><b>News-Score:</b> Automatische Stimmungsanalyse aktueller Schlagzeilen</li>
@@ -1833,6 +1836,9 @@ _HTML_EN = """
         <p>Click <b>i Info</b> in a chart:</p>
         <ul>
             <li>Analyst recommendation (5-level scale: Strong Buy to Strong Sell)</li>
+            <li>Number of analysts per level, today and 3 months ago, plus the average rating
+            (1 = Strong buy, 5 = Strong sell). The traffic light is calculated from these votes. If they are
+            missing (e.g. smaller European stocks), the data source's own rating is used.</li>
             <li>Target price range (Min / Average / Max)</li>
             <li>Beta, Alpha, Sharpe Ratio at a glance</li>
             <li><b>News Score:</b> Automatic sentiment analysis of current headlines</li>
