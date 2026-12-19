@@ -8,14 +8,15 @@
 
 ## Neue Features
 
-- **Analysten-Ampel mit Stimmenverteilung** – Im Info-Fenster einer Aktie steht jetzt neben jedem Licht, wie viele Analysten diese Einstufung vergeben, mit Balken und dem Stand vor 3 Monaten. Darunter die durchschnittliche Einstufung (1 = Stark kaufen, 5 = Stark verkaufen) und ob die Analysten positiver oder vorsichtiger geworden sind.
+- **Analysten-Ampel mit Stimmenverteilung** – Im Info-Fenster einer Aktie steht jetzt neben jedem Licht, wie viele Analysten diese Einstufung vergeben, mit Balken und dem Stand vor 3 Monaten. Darunter die durchschnittliche Einstufung (1 = Stark kaufen, 5 = Stark verkaufen) und ob die Analysten positiver oder vorsichtiger geworden sind. Unter dem Zielkurs steht neu auch der aktuelle Kurs.
 - **Einstufung selbst berechnet** – Ampel, Aktienbewertung und AI-Balance berechnen die Einstufung jetzt einheitlich aus den Analysten-Stimmen statt die fertige Yahoo-Einstufung zu übernehmen, die den Stimmen teils widerspricht (z.B. Intel: Yahoo „Kaufen“, 33 von 48 Analysten „Halten“). Einzelne Bewertungen können sich dadurch leicht ändern.
 
 ---
 
 ## Verbesserungen
 
-*(noch leer)*
+- **Chart-Kacheln: Auswahlfelder nutzen den Platz besser** – Das Zeitraum-Feld richtet sich nach dem gewählten Text, „Eigener Zeitraum“ ist ab Full HD mit 100 % vollständig lesbar. „★ Favoriten“ wird nur noch gekürzt, wenn der Platz wirklich fehlt.
+- **Lupe für die Namenssuche** – Grösser und farbig, in den Charts und in der Watchlist.
 
 ---
 
@@ -24,6 +25,7 @@
 - **Portfolio-Übersicht: abgeschnittene Button-Beschriftungen (4K mit 150 % Skalierung)** – Auf Bildschirmen mit 2048 bis 2999 px logischer Breite (z.B. 27"/32" 4K mit 150 %, WQHD) war die obere Button-Zeile zu voll, Beschriftungen wie „Portfolio-Performance“ oder „AI-Balance“ waren abgeschnitten. Die Buttons sind jetzt auf zwei Zeilen verteilt und vollständig lesbar. Full HD und 4K mit 100 % bleiben unverändert.
 - **Analysten-Ampel: falsches Gelb** – Aktien mit der Yahoo-Einstufung „underperform“ (z.B. Hapag-Lloyd) zeigten Gelb „Halten“ statt Rot, ebenso Titel ganz ohne Analysten-Daten. Ohne Daten leuchtet jetzt kein Licht. Der Text nennt nur noch die Analysten, die wirklich kaufen bzw. verkaufen empfehlen.
 - **Aktienbewertung: Abzug bei tiefem Kursziel** – Liegt das Analysten-Kursziel mehr als 15 % unter dem Kurs, gilt jetzt der vorgesehene stärkere Abzug (0.5 statt 0.25 Sterne bei der Analystenempfehlung).
+- **Chart-Kacheln: abgeschnittene Kürzel** – Längere Symbole wie SREN.SW oder NOVO-B.CO waren im Eingabefeld abgeschnitten (v.a. 4K mit 150 % und kleine Bildschirme). Das Feld richtet sich jetzt nach dem Kürzel, die Buttons behalten ihre Grösse; bei wenig Platz wird die Schrift im Feld etwas kleiner.
 - **Hauptfenster: abgeschnittene Kopfzeile bei Full HD mit 150 % Skalierung** – Auf schmalen Bildschirmen (unter 1500 px, z.B. Notebook mit 150 % oder 1366 px) waren Beschriftungen abgeschnitten und überlappten sich. Die Buttons sind dort jetzt auf drei Zeilen verteilt. Ab 1500 px bleibt alles unverändert.
 - **Portfolio-Übersicht: zu breit bei Full HD mit Skalierung** – Bei 125 % und 150 % (1536 bzw. 1280 px) und auf kleinen Laptops ragte die Übersicht rechts über den Bildschirm hinaus, samt „Schliessen“. Buttons, Tabellenspalten und Summenzeile passen sich jetzt an. Full HD mit 100 % bleibt unverändert.
 - **Fehlendes Minuszeichen bei Verlusten** – In der Portfolio-Übersicht (Spalte G&V, Summenzeile, Export) sowie bei der Differenz in AI-Balance und Rebalancing waren negative Beträge nur rot, ohne Minus.

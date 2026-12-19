@@ -1699,6 +1699,10 @@ class AnalystInfoDialog(QDialog):
             target_label = QLabel(f"<b>{TR('lbl_target_price_colon')}</b> {self.currency_symbol}{self.target_price:.2f} ({potential:+.1f}%)")
             target_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             layout.addWidget(target_label)
+        if self.current_price:
+            price_label = QLabel(f"<b>{TR('lbl_current_price_analyst')}</b> {self.currency_symbol}{self.current_price:.2f}")
+            price_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            layout.addWidget(price_label)
         
         layout.addSpacing(15)
         
@@ -5752,6 +5756,161 @@ class _DemoWatermark(QWidget):
 from stock_rating import StarRatingWidget, StockRatingDialog
 
 
+class _FitCombo(QComboBox):
+    """Auswahlfeld, dessen Breite sich nach dem gewählten Text richtet (Qt: nach dem
+    längsten Eintrag). Die aufgeklappte Liste ist immer breit genug für alle Einträge.
+    short_text wird angezeigt, wenn der gewählte Text nicht ganz Platz hat."""
+
+    def __init__(self, min_width=None, normal_max=None, short_text=None, hug_text=False, parent=None):
+        super().__init__(parent)
+        self._short_text = short_text
+        self._hug_text = hug_text        # Wunschbreite = gewählter Text statt längster Eintrag
+        self._min_width = min_width      # None: nie schmaler als der gewählte Text
+        self._normal_max = normal_max    # Höchstbreite, ausser der Text braucht mehr
+        self._fitted_text = None
+        self.currentTextChanged.connect(self._on_text)
+
+    def _needed_width(self, text=None):
+        fm = self.fontMetrics()
+        longest = max((fm.horizontalAdvance(self.itemText(i)) for i in range(self.count())), default=0)
+        text = self.currentText() if text is None else text
+        # Qt zählt Innenabstand und Pfeil doppelt; gemessen genügen 27 px neben dem Text
+        frame = min(super().sizeHint().width() - longest + 4, 32)
+        return fm.horizontalAdvance(text) + frame
+
+    def sizeHint(self):
+        size = super().sizeHint()
+        if self._hug_text:
+            size.setWidth(self._needed_width())
+        return size
+
+    def initStyleOption(self, option):
+        super().initStyleOption(option)
+        if self._short_text and self.width() < self._needed_width() - 4:
+            option.currentText = self._short_text
+
+    def _on_text(self, _text=None):
+        self._fitted_text = self.currentText()
+        if self._min_width:      # kann in schmalen Kacheln abgeschnitten sein
+            self.setToolTip(self.currentText())
+        if self._normal_max:
+            self.setMaximumWidth(max(self._normal_max, self._needed_width()))
+        self.updateGeometry()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._on_text()          # erst jetzt gelten Stylesheet und Schrift
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if self._fitted_text != self.currentText():   # Text bei blockierten Signalen gesetzt
+            QTimer.singleShot(0, self._on_text)
+
+    def minimumSizeHint(self):
+        size = super().minimumSizeHint()
+        need = self._needed_width(self._short_text)
+        size.setWidth(min(self._min_width, need) if self._min_width else need)
+        return size
+
+    def showPopup(self):
+        view = self.view()
+        view.setMinimumWidth(max(self.width(), view.sizeHintForColumn(0) + 30))
+        super().showPopup()
+
+
+def _search_icon():
+    """Farbige Lupe, gezeichnet statt Emoji: sieht auf allen Systemen gleich aus."""
+    from PyQt6.QtGui import QPixmap, QPainter, QPen, QColor, QIcon
+    from PyQt6.QtCore import QPointF
+    pix = QPixmap(96, 96)
+    pix.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pix)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(QPen(QColor(theme.color("search_handle")), 15, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+    p.drawLine(QPointF(62, 62), QPointF(85, 85))
+    p.setPen(QPen(QColor(theme.color("search_ring")), 10))
+    p.setBrush(QColor(theme.color("search_glass")))
+    p.drawEllipse(QPointF(39, 39), 29, 29)
+    p.end()
+    return QIcon(pix)
+
+
+def _make_search_button(width):
+    """Quadratischer Knopf mit Lupe für die Namenssuche."""
+    from PyQt6.QtCore import QSize
+    btn = QPushButton()
+    btn.setIcon(_search_icon())
+    btn.setIconSize(QSize(20, 20))
+    btn.setStyleSheet("QPushButton { padding: 2px; }")
+    btn.setFixedWidth(width)
+    btn.setToolTip(TR("tip_name_search"))
+    return btn
+
+
+class _SymbolEdit(QLineEdit):
+    """Symbol-Eingabefeld, das mit dem Kürzel mitwächst (z.B. SREN.SW, NOVO-B.CO).
+    Reicht der Platz in der Kachel nicht, wird die Schrift etwas kleiner."""
+
+    _MIN_WIDTH = 50
+    _MAX_WIDTH = 160
+    _MIN_FONT_SCALE = 0.75
+
+    def __init__(self, text, normal_width, parent=None):
+        from PyQt6.QtWidgets import QSizePolicy
+        super().__init__(text, parent)
+        self._normal_width = normal_width
+        self._scale = 1.0
+        self.setMaximumWidth(self._MAX_WIDTH)
+        # nie breiter als sizeHint, möglichst nicht schmaler als das Kürzel
+        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        self.textChanged.connect(self._on_text)
+
+    def _frame_width(self):
+        # Qt rechnet im sizeHint mit 17 "x"; der Rest sind Rahmen und Innenabstände
+        return super().sizeHint().width() - 17 * self.fontMetrics().horizontalAdvance("x")
+
+    def _text_width(self):
+        """Breite des Kürzels in normaler Schriftgrösse."""
+        return round(self.fontMetrics().horizontalAdvance(self.text()) / self._scale)
+
+    def _needed_width(self):
+        need = self._text_width() + self._frame_width() + 4
+        return max(self._MIN_WIDTH, min(self._MAX_WIDTH, need))
+
+    def sizeHint(self):
+        size = super().sizeHint()
+        size.setWidth(max(self._normal_width, self._needed_width()))
+        return size
+
+    def minimumSizeHint(self):
+        size = super().minimumSizeHint()
+        size.setWidth(self._needed_width())
+        return size
+
+    def _on_text(self, _text):
+        self.updateGeometry()
+        self._fit_font()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_font()
+
+    def _fit_font(self):
+        need = self._text_width()
+        room = self.width() - self._frame_width() - 2
+        scale = min(1.0, max(self._MIN_FONT_SCALE, room / need)) if need > 0 else 1.0
+        if abs(scale - self._scale) < 0.02 and (scale < 1.0 or self._scale == 1.0):
+            return
+        font = self.font()
+        base = font.pointSizeF() / self._scale
+        if base <= 0:
+            return          # Schrift in Pixeln gesetzt: nicht anpassen
+        font.setPointSizeF(base * scale)
+        self._scale = scale
+        self.setFont(font)
+        self.setCursorPosition(self.cursorPosition())
+
+
 class StockChartWidget(QFrame):
     """Widget für einen einzelnen Aktien-Chart"""
 
@@ -5822,20 +5981,23 @@ class StockChartWidget(QFrame):
 
         # Kopfzeile mit Symbol-Eingabe und Zeitrahmen
         header = QHBoxLayout()
+        _scr_w = QApplication.primaryScreen().geometry().width()
+        # Schmale Kacheln (Zoom/Portfolio-Chart hat immer genug Platz)
+        _tight = not self.zoom_mode and (_scr_w < 1600 if self.compact_mode else _scr_w < 3000)
+        if not self.zoom_mode and _scr_w < 3000:
+            header.setSpacing(3)
         
         # Symbol-Eingabefeld
-        self.symbol_input = QLineEdit(self.symbol)
-        self.symbol_input.setMaximumWidth(75 if self.compact_mode else 100)
+        self.symbol_input = _SymbolEdit(self.symbol, 75 if self.compact_mode or _tight else 100)
         self.symbol_input.setPlaceholderText("Symbol")
         self.symbol_input.returnPressed.connect(self.update_symbol)
         
         # Namenssuche-Button
-        name_search_btn = QPushButton("\u2315")  # ⌕ Suchsymbol
-        name_search_btn.setMaximumWidth(28 if self.compact_mode else 35)
-        name_search_btn.setToolTip(TR("tip_name_search"))
+        name_search_btn = _make_search_button(28 if self.compact_mode else 32)
         name_search_btn.clicked.connect(self.open_name_search)
         
-        self.timeframe_combo = QComboBox()
+        self.timeframe_combo = (_FitCombo(min_width=50 if _tight else 143, normal_max=80, hug_text=True) if self.compact_mode
+                                else _FitCombo(hug_text=_tight))
         self.timeframe_combo.addItems(self.TIMEFRAMES.keys())
         self.timeframe_combo.setCurrentText(TR('period_1mo'))
 
@@ -5849,8 +6011,6 @@ class StockChartWidget(QFrame):
             self.update_chart()
 
         self.timeframe_combo.currentTextChanged.connect(_on_timeframe_user_changed)
-        if self.compact_mode:
-            self.timeframe_combo.setMaximumWidth(80)
         
         self.update_btn = QPushButton("↻")
         self.update_btn.setMaximumWidth(28 if self.compact_mode else 35)
@@ -5880,14 +6040,13 @@ class StockChartWidget(QFrame):
             name_search_btn.setToolTip(TR("tip_no_portfolio_chart"))
         
         # Favoriten-Dropdown
-        self.favorites_combo = QComboBox()
-        # Placeholder-Text je nach Modus
-        if self.compact_mode:
-            self._fav_placeholder = TR("fav_placeholder_compact")
-            self.favorites_combo.setMinimumWidth(62)
-            self.favorites_combo.setMaximumWidth(85)
-        else:
-            self._fav_placeholder = TR("fav_placeholder")
+        # „★ Favoriten“, bei Platzmangel gekürzt angezeigt
+        self._fav_placeholder = TR("fav_placeholder")
+        self.favorites_combo = _FitCombo(min_width=62 if self.compact_mode else None,
+                                         short_text=TR("fav_placeholder_compact"), hug_text=True)
+        if self.compact_mode and _tight:
+            self.favorites_combo.setMaximumWidth(68)     # nur „Favor.“, Platz für den Zeitraum
+        elif not self.compact_mode and not _tight:
             self.favorites_combo.setMinimumWidth(120)
         self.favorites_combo.setToolTip(TR("tip_favorites_quick"))
         self.favorites_combo.addItem(self._fav_placeholder)
@@ -34131,10 +34290,7 @@ class StockMonitorApp(QMainWindow):
         sym_input.setFixedWidth(120); sym_input.setMinimumHeight(28)
         ctrl_row.addWidget(sym_input)
 
-        lupe_btn = QPushButton("⌕")
-        lupe_btn.setFixedWidth(30); lupe_btn.setMinimumHeight(28)
-        lupe_btn.setToolTip(TR("tip_name_search"))
-        lupe_btn.setStyleSheet("font-size:16px; font-weight:bold;")
+        lupe_btn = _make_search_button(32); lupe_btn.setMinimumHeight(28)
         lupe_btn.setAutoDefault(False); lupe_btn.setDefault(False)
         ctrl_row.addWidget(lupe_btn)
 

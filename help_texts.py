@@ -224,7 +224,7 @@ _HTML_DE = """
         </ul>
 
         <a name="firmensuche"><h2>&#128269; Firmensuche (Symbol unbekannt)</h2></a>
-        <p>Wer das Börsenkürzel nicht kennt, klickt im Chart auf <b>&#8981;</b> neben dem Symbolfeld und gibt den <b>Firmennamen</b> ein (z.B. &quot;Nestlé&quot;, &quot;Apple&quot;).</p>
+        <p>Wer das Börsenkürzel nicht kennt, klickt im Chart auf <b>&#128269;</b> neben dem Symbolfeld und gibt den <b>Firmennamen</b> ein (z.B. &quot;Nestlé&quot;, &quot;Apple&quot;).</p>
         <ul>
             <li>Alle Treffer erscheinen als <b>Liste</b> mit Symbol, Börse und Firmenname</li>
             <li>Der <b>wahrscheinlichste Treffer</b> steht oben, ist <b>fett</b> mit &#9733; markiert und bereits ausgewählt</li>
@@ -504,7 +504,7 @@ _HTML_DE = """
         <h3>Symbole verwalten</h3>
         <ul>
             <li><b>Symbol eingeben + Enter</b> oder <b>&#10133; Hinzufügen</b> &ndash; mehrere Symbole mit Leerzeichen oder Komma getrennt</li>
-            <li><b>&#8981;</b>: Symbol per Firmenname suchen</li>
+            <li><b>&#128269;</b>: Symbol per Firmenname suchen</li>
             <li><b>&#128190; Speichern / &#128194; Laden</b>: Watchlist als JSON-Datei sichern und laden</li>
         </ul>
         <h3>Symbol-Prüfung</h3>
@@ -1652,7 +1652,7 @@ _HTML_EN = """
         </ul>
 
         <a name="firmensuche"><h2>&#128269; Company Search (unknown symbol)</h2></a>
-        <p>If you don't know the ticker, click <b>&#8981;</b> next to the symbol field in the chart and enter the <b>company name</b> (e.g. "Nestlé", "Apple").</p>
+        <p>If you don't know the ticker, click <b>&#128269;</b> next to the symbol field in the chart and enter the <b>company name</b> (e.g. "Nestlé", "Apple").</p>
         <ul>
             <li>All results are shown as a <b>list</b> with symbol, exchange and company name</li>
             <li>The <b>most likely match</b> is at the top, shown in <b>bold</b> with &#9733; and already selected</li>
@@ -1930,7 +1930,7 @@ _HTML_EN = """
         <h3>Manage Symbols</h3>
         <ul>
             <li><b>Enter symbol + Enter</b> or <b>&#10133; Add</b> &ndash; several symbols separated by spaces or commas</li>
-            <li><b>&#8981;</b>: search for a symbol by company name</li>
+            <li><b>&#128269;</b>: search for a symbol by company name</li>
             <li><b>&#128190; Save / &#128194; Load</b>: Save and load watchlist as JSON file</li>
         </ul>
         <h3>Symbol Check</h3>
