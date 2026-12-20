@@ -3407,7 +3407,7 @@ def _get_fx_rate_year_end(from_ccy, to_ccy, year):
         hist = t.history(start=start.strftime("%Y-%m-%d"),
                          end=(end + timedelta(days=1)).strftime("%Y-%m-%d"))
         if hist is not None and not hist.empty:
-            return float(hist["Close"].iloc[-1])
+            return float(hist["Close"].dropna().iloc[-1])
     except Exception:
         pass
     FALLBACK = {

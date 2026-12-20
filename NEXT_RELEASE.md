@@ -23,6 +23,7 @@
 
 - **Chart-Kacheln: Zeitraum und Daten passten nicht zusammen** – Eine Kachel konnte „1 Jahr“ anzeigen, aber nur die Daten eines Monats enthalten (Kursverlauf und Performance falsch). Das passierte beim Start, beim schnellen Wechsel des Zeitraums und nach einer Änderung des Zeitraums in der Vollansicht. Ein älterer, langsamerer Abruf überschreibt die neuen Daten jetzt nicht mehr, und nach der Vollansicht lädt die Kachel den neuen Zeitraum.
 - **Chart-Kacheln: Edelmetalle (XAU, XAG …) beim globalen Zeitraum** – Der Wechsel des globalen Zeitraums lud ein falsches Yahoo-Symbol statt des Rohstoffkurses.
+- **Portfolio-Chart: „Ø Kauf: nan“** – Liefert Yahoo für den letzten Tag noch keinen Schlusskurs, fehlte die Kaufpreis-Linie, und „Mein G&V“ zeigte „nan“. Jetzt gilt der letzte vorhandene Kurs, auch in Performance-Auswertungen (Watchlist, Branchen, Balance, AI-Balance), im Excel-Export und beim Jahresend-Wechselkurs im Steuerauszug.
 - **Chart-Kacheln: Zielkurs und Beta** – verschwanden nach dem Wechsel des globalen Zeitraums. Sie bleiben jetzt sichtbar.
 
 ---
@@ -58,7 +59,7 @@
 ## Ideen / Backlog
 
 - [x] (20.12.2026) Chart-Kachel zeigte „1 Jahr“, die Daten umfassten aber nur einen Monat. Hauptursache: Jede Kachel startete beim Erzeugen einen Abruf mit „1 Monat“, der den Sammel-Download überschreiben konnte; dazu fehlte das Neuladen nach der Vollansicht. Simuliert geprüft (alt/neu) und vom User am Bildschirm bestätigt.
-- [ ] Portfolio-Chart: „Ø Kauf: nan“, wenn die letzte Kurszeile keinen Schlusskurs hat (`_on_data_ready`, `_last_close`).
+- [x] (20.12.2026) Portfolio-Chart: „Ø Kauf: nan“, wenn die letzte Kurszeile keinen Schlusskurs hat (`_on_data_ready`, `_last_close`).
 - [ ] Klären, ob `fp/sources/` (alte Kopie der App) noch gebraucht wird.
 - [ ] Steuerauszug mit echtem Portfolio prüfen (CH-Saldo per heute vs. Konto-Fenster, DE/AT/US-Reiter „Realisierte Gewinne“). Formularfeld-Nummern (Anlage KAP 20/23, E1kv KZ 994/892) vor Release gegen aktuelle Formulare prüfen.
 - [x] 4K mit 150 % Skalierung: mittleres Button-Layout der Übersicht (< 2400 px Full-HD-Layout, 2400–2999 zwei Zeilen mit vollen Beschriftungen, ab 3000 4K-Layout). Virtuell gemessen (DE/EN, 1920–3840 px).

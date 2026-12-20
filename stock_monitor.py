@@ -1237,7 +1237,7 @@ class PortfolioWorker(QThread):
                     # Fallback: history
                     h = t.history(period='2d')
                     if not h.empty:
-                        price = float(h['Close'].iloc[-1]); break
+                        price = float(h['Close'].dropna().iloc[-1]); break
                 except Exception:
                     continue
             if price and price > 0:
@@ -7397,7 +7397,10 @@ class StockChartWidget(QFrame):
             self._last_beta_value = beta_value
             self._drawn_symbol = self.symbol
             # Letzter Kurs in USD speichern (für Kaufpreis-Linie FX-Umrechnung)
-            _last_close = data['Close'].iloc[-1] if not data.empty else None
+            # Yahoo liefert für die letzte Zeile manchmal noch keinen Schlusskurs (NaN)
+            _closes = data['Close'].dropna()
+            _last_close = _closes.iloc[-1] if not _closes.empty else None
+            self._last_price_usd = None
             if _last_close is not None:
                 if currency == 'USD':
                     self._last_price_usd = float(_last_close)
@@ -8449,7 +8452,7 @@ class StockChartWidget(QFrame):
         cur_price_str = ""
         try:
             if self.data is not None and not self.data.empty:
-                cur_price_str = f"  –  {TR('lbl_cur_price_colon')} {self.data['Close'].iloc[-1]:.4f}"
+                cur_price_str = f"  –  {TR('lbl_cur_price_colon')} {self.data['Close'].dropna().iloc[-1]:.4f}"
         except Exception:
             pass
 
@@ -9897,11 +9900,11 @@ class PortfolioDialog(QMainWindow):
                                 break
                             h = t.history(period='5d')
                             if len(h) >= 2:
-                                price      = float(h['Close'].iloc[-1])
-                                prev_close = float(h['Close'].iloc[-2])
+                                price      = float(h['Close'].dropna().iloc[-1])
+                                prev_close = float(h['Close'].dropna().iloc[-2])
                                 break
                             elif len(h) == 1:
-                                price = float(h['Close'].iloc[-1]); break
+                                price = float(h['Close'].dropna().iloc[-1]); break
                         except Exception:
                             continue
                     if price and price > 0:
@@ -16027,7 +16030,7 @@ class PortfolioDialog(QMainWindow):
                                     break
                                 h = t.history(period='2d')
                                 if not h.empty:
-                                    price = float(h['Close'].iloc[-1]); break
+                                    price = float(h['Close'].dropna().iloc[-1]); break
                             except Exception:
                                 continue
                         qty = sum(p['quantity'] for p in positions)
@@ -22357,8 +22360,8 @@ class PortfolioDialog(QMainWindow):
                                 pct = (entry['val'] - entry['cost']) / entry['cost'] * 100 if entry['cost'] > 0 else 0
                             else:
                                 _col = 'Close' if 'Close' in hist.columns else hist.columns[0]
-                                sp = float(hist[_col].iloc[0])
-                                ep = float(hist[_col].iloc[-1])
+                                sp = float(hist[_col].dropna().iloc[0])
+                                ep = float(hist[_col].dropna().iloc[-1])
                                 # Plausibilitätsprüfung 1: Preisfaktor > 15 → Spin-off
                                 # Plausibilitätsprüfung 2: zu viele Zeilen → yfinance
                                 #   hat mehr Daten geliefert als der Zeitraum erlaubt
@@ -23189,8 +23192,8 @@ class PortfolioDialog(QMainWindow):
                                 pct = 0.0
                             else:
                                 _col = 'Close' if 'Close' in hist.columns else hist.columns[0]
-                                sp = float(hist[_col].iloc[0])
-                                ep = float(hist[_col].iloc[-1])
+                                sp = float(hist[_col].dropna().iloc[0])
+                                ep = float(hist[_col].dropna().iloc[-1])
                                 # Plausibilitätsprüfung 1: Preisfaktor > 15 → Spin-off
                                 # Plausibilitätsprüfung 2: zu viele Zeilen → yfinance
                                 #   hat mehr Daten geliefert als der Zeitraum erlaubt
@@ -24559,8 +24562,8 @@ class PortfolioDialog(QMainWindow):
                                 pct = (entry['val'] - entry['cost']) / entry['cost'] * 100 if entry['cost'] > 0 else 0
                             else:
                                 _col = 'Close' if 'Close' in hist.columns else hist.columns[0]
-                                start_price = float(hist[_col].iloc[0])
-                                end_price   = float(hist[_col].iloc[-1])
+                                start_price = float(hist[_col].dropna().iloc[0])
+                                end_price   = float(hist[_col].dropna().iloc[-1])
                                 # Plausibilitätsprüfung 1: Preisfaktor > 15 → Spin-off
                                 # Plausibilitätsprüfung 2: zu viele Zeilen → Spin-off-Artefakt
                                 # Krypto/Rohstoffe handeln 365 Tage → mehr Zeilen normal
@@ -27172,13 +27175,13 @@ class PortfolioDialog(QMainWindow):
                             elif self._pk.startswith("since:"):
                                 _fetch_sym = (_COMMODITY_YAHOO.get(sym.upper(), (None, None))[1] or sym) if _is_commodity(sym) else sym
                                 hist = yf.Ticker(_fetch_sym).history(start=self._pk[6:], interval='1d')
-                                sp = float(hist['Close'].iloc[0]); ep = float(hist['Close'].iloc[-1])
+                                _cl = hist['Close'].dropna(); sp = float(_cl.iloc[0]); ep = float(_cl.iloc[-1])
                                 pct = (ep - sp) / sp * 100 if sp > 0 else 0.0
                             elif self._pk == "ytd":
                                 _fetch_sym = (_COMMODITY_YAHOO.get(sym.upper(), (None, None))[1] or sym) if _is_commodity(sym) else sym
                                 hist = yf.Ticker(_fetch_sym).history(
                                     start=f"{datetime.date.today().year}-01-01", interval='1d')
-                                sp = float(hist['Close'].iloc[0]); ep = float(hist['Close'].iloc[-1])
+                                _cl = hist['Close'].dropna(); sp = float(_cl.iloc[0]); ep = float(_cl.iloc[-1])
                                 pct = (ep - sp) / sp * 100 if sp > 0 else 0.0
                             else:
                                 # auto_adjust=False: verhindert Phantomkurse durch
@@ -27192,7 +27195,7 @@ class PortfolioDialog(QMainWindow):
                                 hist = yf.Ticker(_fetch_sym).history(start=_start, interval='1d',
                                                               auto_adjust=False, actions=False)
                                 _col = 'Close' if 'Close' in hist.columns else hist.columns[0]
-                                sp = float(hist[_col].iloc[0]); ep = float(hist[_col].iloc[-1])
+                                _cl = hist[_col].dropna(); sp = float(_cl.iloc[0]); ep = float(_cl.iloc[-1])
                                 # Plausibilitätsprüfung 1: Preisfaktor > 15 → Spin-off
                                 # Plausibilitätsprüfung 2: zu viele Zeilen → yfinance hat
                                 #   mehr Daten geliefert als der Zeitraum erlaubt
@@ -29907,10 +29910,11 @@ class StockMonitorApp(QMainWindow):
         performances = []
         
         for chart in self.charts:
-            if chart.data is not None and not chart.data.empty:
+            closes = chart.data['Close'].dropna() if chart.data is not None and not chart.data.empty else []
+            if len(closes) > 0:
                 symbol = chart.symbol
-                start_price = chart.data['Close'].iloc[0]
-                current_price = chart.data['Close'].iloc[-1]
+                start_price = closes.iloc[0]
+                current_price = closes.iloc[-1]
                 perf = ((current_price - start_price) / start_price) * 100
                 
                 symbols.append(symbol)
@@ -35154,6 +35158,8 @@ class StockMonitorApp(QMainWindow):
                         abs_change = None; currency = ""
                         try:
                             resolved_sym, hist = _resolve(sym, self._pk)
+                            if not hist.empty:
+                                hist = hist.dropna(subset=['Close'])   # Zeilen ohne Schlusskurs
                             if hist.empty:
                                 pct = None  # Kein Datenfund → wird gefiltert
                             elif len(hist) >= 2:
