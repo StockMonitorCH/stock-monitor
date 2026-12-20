@@ -60,7 +60,7 @@
 
 - [x] (20.12.2026) Chart-Kachel zeigte „1 Jahr“, die Daten umfassten aber nur einen Monat. Hauptursache: Jede Kachel startete beim Erzeugen einen Abruf mit „1 Monat“, der den Sammel-Download überschreiben konnte; dazu fehlte das Neuladen nach der Vollansicht. Simuliert geprüft (alt/neu) und vom User am Bildschirm bestätigt.
 - [x] (20.12.2026) Portfolio-Chart: „Ø Kauf: nan“, wenn die letzte Kurszeile keinen Schlusskurs hat (`_on_data_ready`, `_last_close`).
-- [ ] Klären, ob `fp/sources/` (alte Kopie der App) noch gebraucht wird.
+- [x] (20.12.2026) `fp/sources/` aufgeräumt: alte App-Kopie (v5.7.4) und unbenutzte Pakete entfernt, nur lxml und yfinance bleiben (vom Manifest gebraucht). `build_deb.sh` entfernt, kein Debian-Paket mehr. Echter Flatpak-Build folgt beim nächsten Release.
 - [ ] Steuerauszug mit echtem Portfolio prüfen (CH-Saldo per heute vs. Konto-Fenster, DE/AT/US-Reiter „Realisierte Gewinne“). Formularfeld-Nummern (Anlage KAP 20/23, E1kv KZ 994/892) vor Release gegen aktuelle Formulare prüfen.
 - [x] 4K mit 150 % Skalierung: mittleres Button-Layout der Übersicht (< 2400 px Full-HD-Layout, 2400–2999 zwei Zeilen mit vollen Beschriftungen, ab 3000 4K-Layout). Virtuell gemessen (DE/EN, 1920–3840 px).
 - [x] (v5.12.0, am 19.12.2026 vom User geprüft, in Ordnung) macOS: Schriftkorrektur auf dem MacBook prüfen (Portfolio-Administration, Dividenden, Konto, Screener, Aktienbewertung, Steuern, Hauptfenster): keine grossen Abstände, Emojis farbig.

@@ -1,170 +1,55 @@
-# Stock Monitor – Flatpak Build-Anleitung
-============================================
+# Stock Monitor – Flatpak bauen
 
-## Voraussetzungen (einmalig installieren)
+Das Flatpak holt den App-Code direkt von GitHub (Tag und Commit im Manifest).
+Es muss nichts kopiert werden, aber **das Release muss vor dem Bauen als Tag gepusht sein**.
 
-```bash
-# Fedora KDE (dein System)
-sudo dnf install flatpak flatpak-builder python3-pip
+## Dateien
 
-# Flathub + KDE-Runtime hinzufügen
-flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-flatpak install flathub org.kde.Platform//6.8 org.kde.Sdk//6.8
+| Datei | Zweck |
+|---|---|
+| `io.github.StockMonitorCH.stock-monitor.yml` | Manifest: Runtime, Rechte, Tag/Commit der App |
+| `python3-deps.yaml` | Python-Pakete mit Adresse und Prüfsumme |
+| `sources/` | Nur Pakete, die `python3-deps.yaml` lokal einbindet (lxml, yfinance) |
+| `requirements.txt` | Liste der Paketversionen |
+| `xattr_shim.c` | Umgehung für einen Fehler mit bubblewrap ab 0.12.0 |
 
-# flatpak-pip-generator (einmalig)
-pip install flatpak-pip-generator --break-system-packages
-```
-
----
-
-## Verzeichnisstruktur
-
-```
-flatpak/
-├── ch.stock-monitor.StockMonitor.yml   ← Flatpak-Manifest
-├── requirements.txt                     ← Python-Pakete
-├── sources/
-│   ├── stock_monitor.py                ← App (alle .py Dateien)
-│   ├── tax_module.py
-│   ├── translations.py
-│   ├── tax_translations.py
-│   ├── help_texts.py
-│   ├── world_map.py
-│   ├── config.py
-│   ├── market_data.py
-│   ├── portfolio_db.py
-│   ├── dividend_lists.json
-│   ├── stock-monitor.sh                ← Starter-Skript
-│   ├── stock-monitor-256.png           ← App-Icon (256×256 PNG) ← FEHLT NOCH
-│   ├── ch.stock-monitor.StockMonitor.desktop
-│   └── ch.stock-monitor.StockMonitor.metainfo.xml
-└── BUILD.md                             ← diese Datei
-```
-
----
-
-## Schritt 1: Python-Abhängigkeiten generieren
-
-Der `flatpak-pip-generator` erstellt eine JSON-Datei mit allen Wheel-URLs
-und SHA256-Hashes – vollständig offline reproduzierbar:
+## Einmalig einrichten (Fedora)
 
 ```bash
-cd flatpak/
-
-flatpak-pip-generator \
-  --runtime org.kde.Sdk//6.8 \
-  --output generated-sources \
-  --requirements-file requirements.txt
+sudo dnf install flatpak flatpak-builder gcc
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user flathub org.kde.Platform//6.11 org.kde.Sdk//6.11 \
+  com.riverbankcomputing.PyQt.BaseApp//6.11
 ```
 
-Das erzeugt `generated-sources.json` im aktuellen Verzeichnis.
+Die Versionsnummer muss zu `runtime-version` und `base-version` im Manifest passen.
 
-> **Hinweis:** Dauert ~1–2 Minuten, lädt Metadaten von PyPI.
+## Bauen
 
----
-
-## Schritt 2: App-Quelldateien kopieren
+1. Im Manifest `tag` und `commit` auf das neue Release setzen.
+2. Bauen und Paket erstellen (`X.X.X` ersetzen):
 
 ```bash
-# Alle Python-Dateien ins sources/-Verzeichnis
-cp /pfad/zu/deiner/app/*.py sources/
-cp /pfad/zu/deiner/app/dividend_lists.json sources/
-
-# Icon: Ersetze mit deinem echten Icon (256×256 PNG)
-cp /pfad/zu/icon.png sources/stock-monitor-256.png
+cd "/home/tboner/Stock Monitor Releas/fp"
+gcc -shared -fPIC -o xattr_shim.so xattr_shim.c -ldl
+LD_PRELOAD="$PWD/xattr_shim.so" flatpak-builder --user --force-clean \
+  --disable-rofiles-fuse --repo=repo build-dir io.github.StockMonitorCH.stock-monitor.yml
+LD_PRELOAD="$PWD/xattr_shim.so" flatpak build-bundle \
+  --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+  repo StockMonitor-X.X.X.flatpak io.github.StockMonitorCH.stock-monitor
 ```
 
----
+- Ohne den Shim bricht der Build ab: `lsetxattr(security.selinux): Operation not supported`.
+- `--runtime-repo` ist Pflicht. Sonst schlägt das Update aus der App fehl, wenn die KDE-Runtime fehlt.
 
-## Schritt 3: Bauen (lokal, ohne Installation)
+## Testen
 
 ```bash
-flatpak-builder \
-  --force-clean \
-  --disable-cache \
-  --repo=repo \
-  build-dir \
-  io.github.StockMonitorCH.stock-monitor.yml
+flatpak install --user --bundle StockMonitor-X.X.X.flatpak
+flatpak run io.github.StockMonitorCH.stock-monitor
 ```
 
-Build-Dauer: **5–15 Minuten**.
+## Python-Paket aktualisieren
 
-> **Hinweis:** `--disable-cache` verhindert, dass `.flatpak-builder/build` auf ~100 GB anwächst.
-> Ohne dieses Flag würde der Ordner nach jedem Build riesig und das Backup dauert Stunden.
-
----
-
-## Schritt 4: Lokal testen
-
-```bash
-# Direkt ausführen (ohne Installation)
-flatpak-builder --run build-dir ch.stock-monitor.StockMonitor.yml stock-monitor
-
-# Oder als lokales Flatpak installieren
-flatpak build-export repo build-dir
-flatpak install --user repo ch.stock-monitor.StockMonitor
-flatpak run ch.stock-monitor.StockMonitor
-```
-
----
-
-## Schritt 5: .flatpak-Bundle erstellen (für Weitergabe)
-
-```bash
-flatpak build-bundle repo stock-monitor.flatpak ch.stock-monitor.StockMonitor
-
-# Installieren auf einem anderen Rechner:
-flatpak install stock-monitor.flatpak
-```
-
-Die `.flatpak`-Datei enthält **alles** — kein Internet nötig beim Empfänger.
-
----
-
-## Häufige Probleme
-
-### WebEngine / Sandbox-Fehler
-```
-# Wenn die Weltkarte nicht lädt:
-export QTWEBENGINE_DISABLE_SANDBOX=1
-flatpak run ch.stock-monitor.StockMonitor
-```
-Das ist im Starter-Skript bereits gesetzt.
-
-### Emoji fehlen auf KDE
-KDE-Runtime enthält Noto Emoji — sollte automatisch funktionieren.
-Falls nicht: `sudo dnf install google-noto-emoji-fonts` auf dem Host.
-
-### yfinance-Netzwerkfehler im Flatpak
-Prüfe ob `--share=network` im Manifest gesetzt ist (ist es).
-Falls Firewall blockiert: Flatpak läuft im eigenen Namespace, aber
-Netzwerk ist shared — normaler Browser-Proxy-Einstellungen gelten.
-
-### Portfolios nicht gefunden
-Portfolios liegen in `~/.stock_monitor_portfolios/` — durch `--filesystem=home`
-hat das Flatpak vollen Zugriff. Bestehende Portfolios vom Nicht-Flatpak-System
-sind sofort sichtbar.
-
----
-
-## Für Flathub-Einreichung (später, nach GitHub)
-
-1. GitHub-Repo erstellen: `github.com/timm/stock-monitor`
-2. Separates Manifest-Repo: `github.com/flathub/ch.stock-monitor.StockMonitor`
-3. Screenshots in `sources/screenshots/` ablegen + metainfo.xml aktualisieren
-4. Pull Request auf `github.com/flathub/flathub` öffnen
-
-Flathub-Doku: https://docs.flathub.org/docs/for-app-authors/submission
-
----
-
-## PyQt6-WebEngine: Besonderheit
-
-PyQt6-WebEngine ist gross (~300 MB). Wenn das Flatpak zu gross wird:
-- Option A: WebEngine als **optional** markieren (App funktioniert ohne Weltkarte)
-- Option B: Leaflet-Karte direkt in `QTextBrowser` mit `setOpenLinks(False)` rendern
-- Option C: KDE-Runtime nutzt QtWebEngine systemweit → kein extra Download
-
-Aktuell ist Option C durch `org.kde.Platform` bereits gegeben —
-die KDE-Runtime 6.8 enthält QtWebEngine bereits!
-PyQt6-WebEngine-Bindings müssen trotzdem separat installiert werden.
+Version, Adresse und `sha256` in `python3-deps.yaml` anpassen, ebenso `requirements.txt`.
+Liegt das Paket in `sources/`, dort die Datei ersetzen und die alte löschen.
