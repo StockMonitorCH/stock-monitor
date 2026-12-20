@@ -5818,33 +5818,71 @@ class _FitCombo(QComboBox):
         super().showPopup()
 
 
-def _search_icon():
-    """Farbige Lupe, gezeichnet statt Emoji: sieht auf allen Systemen gleich aus."""
-    from PyQt6.QtGui import QPixmap, QPainter, QPen, QColor, QIcon
-    from PyQt6.QtCore import QPointF
+def _drawn_icon(draw):
+    """Symbol auf 96 × 96 gezeichnet statt Emoji: sieht auf allen Systemen gleich aus."""
+    from PyQt6.QtGui import QPixmap, QPainter, QIcon
     pix = QPixmap(96, 96)
     pix.fill(Qt.GlobalColor.transparent)
     p = QPainter(pix)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(QPen(QColor(theme.color("search_handle")), 15, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
-    p.drawLine(QPointF(62, 62), QPointF(85, 85))
-    p.setPen(QPen(QColor(theme.color("search_ring")), 10))
-    p.setBrush(QColor(theme.color("search_glass")))
-    p.drawEllipse(QPointF(39, 39), 29, 29)
+    draw(p)
     p.end()
     return QIcon(pix)
 
 
-def _make_search_button(width):
-    """Quadratischer Knopf mit Lupe für die Namenssuche."""
+def _icon_pen(color_key, width):
+    from PyQt6.QtGui import QPen, QColor
+    return QPen(QColor(theme.color(color_key)), width, Qt.PenStyle.SolidLine,
+                Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+
+
+def _draw_search(p):
+    """Farbige Lupe."""
+    from PyQt6.QtGui import QColor
+    from PyQt6.QtCore import QPointF
+    p.setPen(_icon_pen("search_handle", 15))
+    p.drawLine(QPointF(62, 62), QPointF(85, 85))
+    p.setPen(_icon_pen("search_ring", 10))
+    p.setBrush(QColor(theme.color("search_glass")))
+    p.drawEllipse(QPointF(39, 39), 29, 29)
+
+
+def _draw_refresh(p):
+    """Kreispfeil im Uhrzeigersinn, Öffnung oben rechts."""
+    from PyQt6.QtGui import QPolygonF, QColor
+    from PyQt6.QtCore import QPointF, QRectF
+    p.setPen(_icon_pen("icon_refresh", 12))
+    p.drawArc(QRectF(17, 19, 62, 62), 15 * 16, -285 * 16)      # von rechts unten herum bis oben
+    p.setPen(_icon_pen("icon_refresh", 4))
+    p.setBrush(QColor(theme.color("icon_refresh")))
+    p.drawPolygon(QPolygonF([QPointF(48, 4), QPointF(48, 36), QPointF(72, 20)]))
+
+
+def _draw_fullscreen(p):
+    """Vier Ecken eines Rahmens."""
+    from PyQt6.QtGui import QPolygonF
+    from PyQt6.QtCore import QPointF
+    p.setPen(_icon_pen("icon_fullscreen", 12))
+    a, b, n = 14, 82, 21
+    for x, y, dx, dy in ((a, a, n, n), (b, a, -n, n), (a, b, n, -n), (b, b, -n, -n)):
+        p.drawPolyline(QPolygonF([QPointF(x + dx, y), QPointF(x, y), QPointF(x, y + dy)]))
+
+
+def _make_icon_button(draw, width, tooltip):
+    """Knopf mit gezeichnetem Symbol für Kachel-Kopfzeile und Watchlist."""
     from PyQt6.QtCore import QSize
     btn = QPushButton()
-    btn.setIcon(_search_icon())
+    btn.setIcon(_drawn_icon(draw))
     btn.setIconSize(QSize(20, 20))
     btn.setStyleSheet("QPushButton { padding: 2px; }")
     btn.setFixedWidth(width)
-    btn.setToolTip(TR("tip_name_search"))
+    btn.setToolTip(tooltip)
     return btn
+
+
+def _make_search_button(width):
+    """Knopf mit Lupe für die Namenssuche."""
+    return _make_icon_button(_draw_search, width, TR("tip_name_search"))
 
 
 class _SymbolEdit(QLineEdit):
@@ -6019,14 +6057,10 @@ class StockChartWidget(QFrame):
 
         self.timeframe_combo.currentTextChanged.connect(_on_timeframe_user_changed)
         
-        self.update_btn = QPushButton("↻")
-        self.update_btn.setMaximumWidth(28 if self.compact_mode else 35)
-        self.update_btn.setToolTip(TR("tip_refresh"))
+        self.update_btn = _make_icon_button(_draw_refresh, 28 if self.compact_mode else 35, TR("tip_refresh"))
         self.update_btn.clicked.connect(self.update_chart)
         
-        self.maximize_btn = QPushButton("⛶")
-        self.maximize_btn.setMaximumWidth(28 if self.compact_mode else 35)
-        self.maximize_btn.setToolTip(TR("tip_fullscreen"))
+        self.maximize_btn = _make_icon_button(_draw_fullscreen, 28 if self.compact_mode else 35, TR("tip_fullscreen"))
         self.maximize_btn.clicked.connect(lambda: self.maximize_requested.emit(self))
         
         self.print_btn = QPushButton("📤")

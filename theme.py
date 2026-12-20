@@ -28,6 +28,8 @@ _COLORS = {
     "search_ring":       ("#1a73e8", "#5ba4f5"),   # Lupe: Rand
     "search_glass":      ("#cfe6ff", "#2c4a6b"),   # Lupe: Glas
     "search_handle":     ("#d9730d", "#f39c4a"),   # Lupe: Griff
+    "icon_refresh":      ("#1e9e4a", "#4cd07d"),   # Symbol Aktualisieren
+    "icon_fullscreen":   ("#8e44ad", "#c58be0"),   # Symbol Vollansicht
     "text_muted":        ("#666666", "#aaaaaa"),   # Nebentext
     "text_hint":         ("#555555", "#aaaaaa"),   # Hinweise, hell etwas kräftiger
     "text_hint_soft":    ("#7f8c8d", "#aaaaaa"),   # Hinweise, hell etwas blasser

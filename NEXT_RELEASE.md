@@ -14,6 +14,7 @@
 
 ## Verbesserungen
 
+- **Farbige Symbole für Aktualisieren und Vollansicht** – in den Chart-Kacheln, passend zur Lupe. Der Knopf für die Vollansicht ist nicht mehr höher als die anderen.
 - **Schnellerer Start der Chart-Übersicht** – Beim Start wurde jede Kachel doppelt geladen. Jetzt reicht ein Abruf pro Symbol, das entlastet auch Yahoo.
 
 ---
