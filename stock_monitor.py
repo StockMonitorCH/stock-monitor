@@ -5934,7 +5934,8 @@ class StockChartWidget(QFrame):
         TR('lbl_custom_period_entry'): ('custom', '1d')  # Custom Date Range
     }
     
-    def __init__(self, default_symbol='AAPL', compact_mode=False, zoom_mode=False, avg_buy_price=None, demo_watermark=False):
+    def __init__(self, default_symbol='AAPL', compact_mode=False, zoom_mode=False, avg_buy_price=None, demo_watermark=False, autoload=True):
+        """autoload=False: nicht sofort laden – der Aufrufer setzt zuerst den Zeitraum."""
         super().__init__()
         self._demo_watermark = demo_watermark
         self.symbol = default_symbol
@@ -5957,12 +5958,18 @@ class StockChartWidget(QFrame):
         self._last_currency = 'USD'
         self._last_target_price = None
         self._last_beta_value = None
+        self._info_symbol  = None   # Symbol, für das Firmenname/Zielkurs/Beta geladen sind
+        self._drawn_symbol = None   # Symbol, für das zuletzt Kursdaten angekommen sind
+        self._loaded_custom = (None, None)   # eigener Zeitraum der geladenen Daten
+        self._fetch_request_id = 0  # nur das Ergebnis der neuesten Anfrage zählt
+        self._single_pending = False   # Einzelabruf (inkl. Zielkurs/Beta) läuft
         self.own_stop   = None  # Stop-Loss-Alarm (persistiert via limits_changed)
         self.own_target = None  # Zielkurs-Alarm  (persistiert via limits_changed)
         self.setup_ui()
         self._ready = True  # Ab jetzt darf update_chart() laufen
         # Initialer Load für neue Charts (set_state() macht seinen eigenen Call)
-        self.update_chart()
+        if autoload:
+            self.update_chart()
         
     def setup_ui(self):
         """UI-Elemente erstellen"""
@@ -6114,7 +6121,7 @@ class StockChartWidget(QFrame):
             
             self.beta_checkbox = QCheckBox(TR("chk_beta"))
             self.beta_checkbox.setToolTip(TR("tip_show_beta"))
-            self.beta_checkbox.stateChanged.connect(self._redraw_chart)
+            self.beta_checkbox.stateChanged.connect(self._on_info_option_changed)
             controls_row.addWidget(self.beta_checkbox)
             
             self.alpha_checkbox = QCheckBox(TR("chk_alpha"))
@@ -6202,7 +6209,7 @@ class StockChartWidget(QFrame):
 
             self.target_checkbox = QCheckBox(TR("chk_target_short"))
             self.target_checkbox.setToolTip(TR("tip_show_analyst_target"))
-            self.target_checkbox.stateChanged.connect(self._redraw_chart)
+            self.target_checkbox.stateChanged.connect(self._on_info_option_changed)
             controls_row.addWidget(self.target_checkbox)
 
             # Stop-Loss / Zielkurs-Buttons – nur im Zoom-Modus
@@ -6269,7 +6276,7 @@ class StockChartWidget(QFrame):
             self.trend_checkbox.hide()
             
             self.beta_checkbox = QCheckBox()
-            self.beta_checkbox.stateChanged.connect(self._redraw_chart)
+            self.beta_checkbox.stateChanged.connect(self._on_info_option_changed)
             self.beta_checkbox.hide()
             
             self.alpha_checkbox = QCheckBox()
@@ -6309,7 +6316,7 @@ class StockChartWidget(QFrame):
             self.dd_checkbox.hide()
             
             self.target_checkbox = QCheckBox()
-            self.target_checkbox.stateChanged.connect(self._redraw_chart)
+            self.target_checkbox.stateChanged.connect(self._on_info_option_changed)
             self.target_checkbox.hide()
         
         # Finment Button (Aktien; bei ETFs/Fonds ersetzt durch „Hold.“ – Finment
@@ -7133,8 +7140,9 @@ class StockChartWidget(QFrame):
             pass
 
         # Request-ID hochzählen: Callbacks veralteter Worker werden ignoriert
-        self._fetch_request_id = getattr(self, '_fetch_request_id', 0) + 1
+        self._fetch_request_id += 1
         current_request_id = self._fetch_request_id
+        self._single_pending = True
 
         # Alten Worker von Signals trennen - REFERENZ bleibt in _worker_registry!
         if hasattr(self, '_fetch_worker') and self._fetch_worker is not None:
@@ -7148,6 +7156,7 @@ class StockChartWidget(QFrame):
         self._current_period = period
         self._current_interval = interval
         self._current_timeframe_text = self.timeframe_combo.currentText()
+        self._loaded_custom = (self.custom_start, self.custom_end)
 
         # Neuen Worker erstellen und in Registry aufnehmen
         worker = DataFetchWorker(
@@ -7165,6 +7174,9 @@ class StockChartWidget(QFrame):
             except RuntimeError:
                 return  # Widget wurde gelöscht, nichts tun
             if self._fetch_request_id == current_request_id:
+                self._single_pending = False
+                if company_name:
+                    self._info_symbol = self.symbol   # Name, Zielkurs, Beta sind da
                 self._on_data_ready(data, currency, target_price, beta_value, company_name)
 
         def on_error(msg):
@@ -7173,6 +7185,7 @@ class StockChartWidget(QFrame):
             except RuntimeError:
                 return
             if self._fetch_request_id == current_request_id:
+                self._single_pending = False
                 self._on_fetch_error(msg)
 
         def on_finished():
@@ -7205,6 +7218,60 @@ class StockChartWidget(QFrame):
         worker.error.connect(on_error)
         worker.finished.connect(on_finished)
         worker.start()
+
+    def begin_batch_load(self):
+        """Sammel-Download angekündigt: laufende ältere Abrufe werden damit ungültig.
+        Die zurückgegebene Nummer gehört in apply_batch_data()."""
+        self._fetch_request_id += 1
+        self._single_pending = False
+        self._loaded_custom = (None, None)
+        return self._fetch_request_id
+
+    def apply_batch_data(self, request_id, data, currency):
+        """Ergebnis des Sammel-Downloads übernehmen, ausser es gibt inzwischen eine
+        neuere Anfrage (anderer Zeitraum oder anderes Symbol)."""
+        if request_id != self._fetch_request_id:
+            return
+        if data is None or data.empty or _is_commodity(self.symbol):
+            self.update_chart()      # Einzelabruf: Rohstoffe, Börsensuffix, Fehlermeldung
+            return
+        info_known = self._info_symbol == self.symbol
+        target = self._last_target_price if info_known else None
+        beta   = self._last_beta_value   if info_known else None
+        if self._drawn_symbol == self.symbol:
+            # Nur der Zeitraum ist neu
+            self.data = data
+            self._last_currency     = currency
+            self._last_target_price = target
+            self._last_beta_value   = beta
+            self._redraw_chart()
+        else:
+            self._on_data_ready(data, currency, target, beta, "")
+        # Der Sammel-Download liefert nur Kurse. Fehlt Angezeigtes, einzeln nachladen.
+        if not info_known and (not self.company_name
+                               or self.target_checkbox.isChecked()
+                               or self.beta_checkbox.isChecked()):
+            self.update_chart()
+
+    def _on_info_option_changed(self, *_):
+        """Beta oder Zielkurs ein-/ausgeblendet: zeichnen, fehlende Werte nachladen."""
+        self._redraw_chart()
+        if (self.data is not None and self._info_symbol != self.symbol
+                and not self._single_pending
+                and (self.beta_checkbox.isChecked() or self.target_checkbox.isChecked())):
+            self.update_chart()
+
+    def take_over_timeframe(self, timeframe_text, custom_start, custom_end, reload=True):
+        """Zeitraum aus der Vollansicht übernehmen; lädt neu, wenn die Kachel
+        noch Daten eines anderen Zeitraums zeigt."""
+        self.timeframe_combo.blockSignals(True)
+        self.timeframe_combo.setCurrentText(timeframe_text)
+        self.timeframe_combo.blockSignals(False)
+        self.custom_start = custom_start
+        self.custom_end   = custom_end
+        if reload and (self._current_timeframe_text != timeframe_text
+                or self._loaded_custom != (custom_start, custom_end)):
+            self.update_chart()
 
     def _on_fetch_error(self, error_msg):
         """Callback bei Fetch-Fehler"""
@@ -7294,6 +7361,7 @@ class StockChartWidget(QFrame):
             self._last_currency = currency
             self._last_target_price = target_price
             self._last_beta_value = beta_value
+            self._drawn_symbol = self.symbol
             # Letzter Kurs in USD speichern (für Kaufpreis-Linie FX-Umrechnung)
             _last_close = data['Close'].iloc[-1] if not data.empty else None
             if _last_close is not None:
@@ -30076,7 +30144,7 @@ class StockMonitorApp(QMainWindow):
         # Standard-Symbole für neue Charts
         default_symbols = ['AAPL', 'MSFT', 'GOOGL', 'TSLA', 'AMZN', 'NVDA', 'META', 'NFLX', 
                           'INTC', 'AMD', 'ORCL', 'CRM', 'CSCO', 'ADBE', 'PYPL', 'QCOM']
-        default_timeframe = '1 Monat'
+        default_timeframe = TR('period_1mo')
         
         # Neue Charts erstellen - Positionen je nach Anzahl
         if num_charts == 4:
@@ -30110,13 +30178,13 @@ class StockMonitorApp(QMainWindow):
             # Chart-Widget erstellen, aber _ready=False → update_chart() wird NICHT ausgelöst
             if i < len(self.saved_states):
                 state  = self.saved_states[i]
-                chart  = StockChartWidget(state['symbol'], compact_mode=use_compact)
+                chart  = StockChartWidget(state['symbol'], compact_mode=use_compact, autoload=False)
                 # State einspielen ohne Datenabruf (_ready bleibt False bis wir es setzen)
                 chart._ready = False
                 chart.set_state_no_fetch(state)
             else:
                 symbol = default_symbols[i] if i < len(default_symbols) else 'AAPL'
-                chart  = StockChartWidget(symbol, compact_mode=use_compact)
+                chart  = StockChartWidget(symbol, compact_mode=use_compact, autoload=False)
                 chart._ready = False
                 chart.timeframe_combo.blockSignals(True)
                 chart.timeframe_combo.setCurrentText(default_timeframe)
@@ -30154,11 +30222,11 @@ class StockMonitorApp(QMainWindow):
 
         print(f">>> {len(self.charts)} Charts erstellt – starte Batch-Download…")
 
-        # ── Einmaliger Batch-Download für alle Charts ──────────────────────────
-        sym_to_charts = {}
+        # Zeiträume sind gesetzt – ab jetzt dürfen die Kacheln selbst laden
         for chart in self.charts:
-            sym_to_charts.setdefault(chart.symbol, []).append(chart)
+            chart._ready = True
 
+        # ── Einmaliger Batch-Download für alle Charts ──────────────────────────
         # Repräsentativen Zeitraum bestimmen (alle Charts haben ggf. verschiedene TFs,
         # aber für den Startup-Batch nehmen wir den häufigsten / ersten)
         from collections import Counter
@@ -30169,13 +30237,15 @@ class StockMonitorApp(QMainWindow):
             dominant_tf, ('1mo', '1d'))
 
         # Charts mit abweichendem Zeitraum separat laden
-        batch_syms    = []
+        batch_targets = {}      # Symbol → [(Kachel, Anfrage-Nummer)]
         separate_charts = []
         for chart in self.charts:
             if (chart._current_period == batch_period and
                     chart._current_interval == batch_interval and
-                    not chart.custom_start):
-                batch_syms.append(chart.symbol)
+                    not chart.custom_start and
+                    not _is_commodity(chart.symbol)):
+                batch_targets.setdefault(chart.symbol, []).append(
+                    (chart, chart.begin_batch_load()))
             else:
                 separate_charts.append(chart)
 
@@ -30183,33 +30253,20 @@ class StockMonitorApp(QMainWindow):
             self._batch_workers = []
 
         # Batch für die Hauptgruppe
-        if batch_syms:
+        if batch_targets:
             bw = BatchDataFetchWorker(
-                symbols=list(dict.fromkeys(batch_syms)),  # unique, Reihenfolge erhalten
+                symbols=list(batch_targets),
                 period=batch_period,
                 interval=batch_interval,
             )
             self._batch_workers.append(bw)
 
             def _on_ready(sym, data, currency):
-                for ch in sym_to_charts.get(sym, []):
-                    if ch in separate_charts:
-                        return   # wird einzeln geladen
+                for ch, request_id in batch_targets.get(sym, []):
                     try:
-                        ch._last_currency     = currency
-                        ch._last_target_price = None
-                        ch._last_beta_value   = None
-                        ch.data = data
-                        ch._ready = True
-                        # Wenn Zielkurs-Checkbox aktiv: vollständiges update_chart()
-                        # nötig, damit der Target-Kurs von yfinance geladen wird
-                        # (_redraw_chart allein kennt nur _last_target_price, das hier None ist)
-                        if ch.target_checkbox.isChecked():
-                            ch.update_chart()
-                        else:
-                            ch._redraw_chart()
+                        ch.apply_batch_data(request_id, data, currency)
                     except Exception:
-                        pass
+                        pass          # Kachel inzwischen gelöscht
 
             def _on_done():
                 try:
@@ -30235,7 +30292,6 @@ class StockMonitorApp(QMainWindow):
 
         # Einzellader für Charts mit eigenem Zeitraum (custom_start/end oder anderem TF)
         for chart in separate_charts:
-            chart._ready = True
             chart.update_chart()
         
         # Wichtig: Fenster innerhalb Bildschirm halten
@@ -30400,7 +30456,6 @@ class StockMonitorApp(QMainWindow):
         else:
             # Normale Zeiträume → Batch-Download für alle Charts auf einmal
             def _do_timeframe():
-                symbols  = [c.symbol for c in self.charts]
                 period, interval = StockChartWidget.TIMEFRAMES.get(timeframe, ('1y', '1d'))
 
                 # Pending-State für alle Charts setzen
@@ -30415,13 +30470,19 @@ class StockMonitorApp(QMainWindow):
                     chart.timeframe_combo.blockSignals(False)
                     chart.info_label.setText(TR("status_loading_sym_short", sym=chart.symbol))
 
-                # Lookup-Map symbol → chart(s), ein Symbol kann mehrfach vorkommen
-                sym_to_charts = {}
+                # Symbol → [(Kachel, Anfrage-Nummer)], ein Symbol kann mehrfach vorkommen
+                batch_targets = {}
                 for chart in self.charts:
-                    sym_to_charts.setdefault(chart.symbol, []).append(chart)
+                    if _is_commodity(chart.symbol):
+                        chart.update_chart()      # Rohstoffe haben eigene Kursquellen
+                    else:
+                        batch_targets.setdefault(chart.symbol, []).append(
+                            (chart, chart.begin_batch_load()))
+                if not batch_targets:
+                    return
 
                 batch_worker = BatchDataFetchWorker(
-                    symbols=list(sym_to_charts.keys()),
+                    symbols=list(batch_targets),
                     period=period,
                     interval=interval,
                 )
@@ -30431,15 +30492,11 @@ class StockMonitorApp(QMainWindow):
                 self._batch_workers.append(batch_worker)
 
                 def on_chart_ready(sym, data, currency):
-                    for chart in sym_to_charts.get(sym, []):
+                    for chart, request_id in batch_targets.get(sym, []):
                         try:
-                            chart._last_currency    = currency
-                            chart._last_target_price = None
-                            chart._last_beta_value   = None
-                            chart.data = data
-                            chart._redraw_chart()
+                            chart.apply_batch_data(request_id, data, currency)
                         except Exception:
-                            pass
+                            pass      # Kachel inzwischen gelöscht
 
                 def on_all_done():
                     try:
@@ -30492,7 +30549,7 @@ class StockMonitorApp(QMainWindow):
             # Fix: Wenn Target aktiviert wird aber noch keine Daten gecacht sind,
             # muss ein erneuter Datenabruf ausgelöst werden damit der Target-Kurs
             # von Finment geladen wird (war bisher nur nach manuellem Aktivieren möglich)
-            if target_checked and chart._last_target_price is None:
+            if target_checked and chart._last_target_price is None and not chart._single_pending:
                 chart.update_chart()
 
         def _do():
@@ -30546,7 +30603,7 @@ class StockMonitorApp(QMainWindow):
         back_btn.setMaximumWidth(200)
         
         # Chart klonen für Vollbild (zoom_mode=True zeigt Alpha-Checkbox)
-        fullscreen_chart = StockChartWidget(chart_widget.symbol, zoom_mode=True)
+        fullscreen_chart = StockChartWidget(chart_widget.symbol, zoom_mode=True, autoload=False)
         fullscreen_chart.company_name = chart_widget.company_name
         # Custom-Daten VOR set_timeframe setzen damit kein Dialog erscheint
         fullscreen_chart.custom_start = chart_widget.custom_start
@@ -30616,8 +30673,9 @@ class StockMonitorApp(QMainWindow):
         # Zoom-Only-State beim Schliessen zurück ins chart_widget schreiben
         # (candle, rsi, bb, dd, w52 existieren nur im zoom_mode, werden aber
         #  als versteckter State auf dem Grid-Widget gespeichert)
-        def _sync_zoom_state_back():
-            """Überträgt alle Zoom-Einstellungen zurück ins Grid-Chart-Widget."""
+        def _sync_zoom_state_back(reload=True):
+            """Überträgt alle Zoom-Einstellungen zurück ins Grid-Chart-Widget.
+            reload=False beim Speichern/Beenden: kein neuer Datenabruf."""
             # Zoom-Only-Checkboxen (existieren nur im zoom_mode)
             _zoom_attrs = [
                 ('candle_checkbox', 'zoom_candle'),
@@ -30651,18 +30709,15 @@ class StockMonitorApp(QMainWindow):
                     setattr(chart_widget, store_attr, val)
             # Auch Timeframe zurückschreiben falls im Zoom geändert
             try:
-                zoom_tf = fullscreen_chart.timeframe_combo.currentText()
-                chart_widget.timeframe_combo.blockSignals(True)
-                chart_widget.timeframe_combo.setCurrentText(zoom_tf)
-                chart_widget.timeframe_combo.blockSignals(False)
-                chart_widget.custom_start = fullscreen_chart.custom_start
-                chart_widget.custom_end   = fullscreen_chart.custom_end
+                chart_widget.take_over_timeframe(
+                    fullscreen_chart.timeframe_combo.currentText(),
+                    fullscreen_chart.custom_start, fullscreen_chart.custom_end, reload)
             except Exception:
                 pass
 
         # Signal: wenn Zurück-Button geklickt wird
-        back_btn.clicked.connect(_sync_zoom_state_back)
-        self._sync_zoom_state_back_fn = _sync_zoom_state_back  # für save_config beim App-Schließen
+        back_btn.clicked.connect(lambda _checked=False: _sync_zoom_state_back())
+        self._sync_zoom_state_back_fn = lambda: _sync_zoom_state_back(reload=False)  # für save_config beim App-Schließen
 
         # Doppelklick auf Zoom-Chart → zurück zur Übersicht
         def _dblclick_exit(_cw):

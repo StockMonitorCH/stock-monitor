@@ -14,13 +14,15 @@
 
 ## Verbesserungen
 
-*(noch leer)*
+- **Schnellerer Start der Chart-Übersicht** – Beim Start wurde jede Kachel doppelt geladen. Jetzt reicht ein Abruf pro Symbol, das entlastet auch Yahoo.
 
 ---
 
 ## Bug-Fixes
 
-*(noch leer)*
+- **Chart-Kacheln: Zeitraum und Daten passten nicht zusammen** – Eine Kachel konnte „1 Jahr“ anzeigen, aber nur die Daten eines Monats enthalten (Kursverlauf und Performance falsch). Das passierte beim Start, beim schnellen Wechsel des Zeitraums und nach einer Änderung des Zeitraums in der Vollansicht. Ein älterer, langsamerer Abruf überschreibt die neuen Daten jetzt nicht mehr, und nach der Vollansicht lädt die Kachel den neuen Zeitraum.
+- **Chart-Kacheln: Edelmetalle (XAU, XAG …) beim globalen Zeitraum** – Der Wechsel des globalen Zeitraums lud ein falsches Yahoo-Symbol statt des Rohstoffkurses.
+- **Chart-Kacheln: Zielkurs und Beta** – verschwanden nach dem Wechsel des globalen Zeitraums. Sie bleiben jetzt sichtbar.
 
 ---
 
@@ -54,7 +56,7 @@
 
 ## Ideen / Backlog
 
-- [ ] Chart-Kachel zeigte „1 Jahr“, die Daten umfassten aber nur einen Monat (SREN.SW, AMD am 19.12.2026, nach „Anwenden“ richtig). Verdacht: Schliessen der Vollansicht übernimmt den Zeitraum ohne neu zu laden (`_sync_zoom_state_back`).
+- [x] (20.12.2026) Chart-Kachel zeigte „1 Jahr“, die Daten umfassten aber nur einen Monat. Hauptursache: Jede Kachel startete beim Erzeugen einen Abruf mit „1 Monat“, der den Sammel-Download überschreiben konnte; dazu fehlte das Neuladen nach der Vollansicht. Simuliert geprüft (alt/neu) und vom User am Bildschirm bestätigt.
 - [ ] Portfolio-Chart: „Ø Kauf: nan“, wenn die letzte Kurszeile keinen Schlusskurs hat (`_on_data_ready`, `_last_close`).
 - [ ] Klären, ob `fp/sources/` (alte Kopie der App) noch gebraucht wird.
 - [ ] Steuerauszug mit echtem Portfolio prüfen (CH-Saldo per heute vs. Konto-Fenster, DE/AT/US-Reiter „Realisierte Gewinne“). Formularfeld-Nummern (Anlage KAP 20/23, E1kv KZ 994/892) vor Release gegen aktuelle Formulare prüfen.
